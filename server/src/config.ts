@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { EFFORTS, PROVIDER_IDS, type Effort, type ProviderId } from "./llm/provider.ts";
 
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -9,15 +10,12 @@ const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 const envFile = path.join(serverRoot, ".env");
 if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
-const PROVIDERS = ["claude-code", "api"] as const;
-const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
-
-export type Provider = (typeof PROVIDERS)[number];
-export type Effort = (typeof EFFORTS)[number];
+function optionalEnv(name: string): string | undefined {
+  return process.env[name] || undefined;
+}
 
 function env(name: string, fallback: string): string {
-  const value = process.env[name];
-  return value === undefined || value === "" ? fallback : value;
+  return optionalEnv(name) ?? fallback;
 }
 
 function oneOf<T extends string>(name: string, allowed: readonly T[], fallback: T): T {
@@ -39,10 +37,14 @@ export const config = {
     model: env("WHISPER_MODEL", path.join(serverRoot, "models", "ggml-large-v3-turbo-q5_0.bin")),
     vadModel: env("WHISPER_VAD_MODEL", path.join(serverRoot, "models", "ggml-silero-v5.1.2.bin")),
   },
+  llm: {
+    provider: oneOf<ProviderId>("LLM_PROVIDER", PROVIDER_IDS, "claude-code"),
+    claudeCode: {
+      bin: env("CLAUDE_BIN", "claude"),
+    },
+  },
   quiz: {
-    provider: oneOf<Provider>("LLM_PROVIDER", PROVIDERS, "claude-code"),
-    model: env("QUIZ_MODEL", "claude-sonnet-5-5"),
+    model: optionalEnv("QUIZ_MODEL"),
     effort: oneOf<Effort>("QUIZ_EFFORT", EFFORTS, "medium"),
-    claudeBin: env("CLAUDE_BIN", "claude"),
   },
 };

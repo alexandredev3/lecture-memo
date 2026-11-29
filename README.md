@@ -24,7 +24,7 @@ Lecture Memo writes them for you. You press play and watch as usual. When the le
 
 These studies looked at quizzes written by researchers and teachers. Lecture Memo hasn't been studied itself, and its questions come from a language model, so a question or an explanation can be wrong.
 
-It's also meant to be cheap to run, since you'd use it on every lecture of a course. Paying a cloud service to transcribe all of them would add up, so Whisper runs on your own computer and transcription costs nothing. The questions come from Claude Code by default, signed in with your Claude subscription, so each quiz uses part of the plan you already pay for and there's no separate bill. If you'd rather pay per quiz, a Claude API key works too, at about $0.10 to $0.15 for an hour of lecture (see [Cost](#cost)). Reviews reuse the saved questions and cost nothing.
+It's also meant to be cheap to run, since you'd use it on every lecture of a course. Paying a cloud service to transcribe all of them would add up, so Whisper runs on your own computer and transcription costs nothing. The questions come from Claude Code, signed in with your Claude subscription, so each quiz uses part of the plan you already pay for and there's no separate bill. Reviews reuse the saved questions and cost nothing.
 
 Nothing in the extension is tied to one website either. Anything that plays sound in a Chrome tab can be transcribed, and the rewatch links work on any page with a standard HTML5 `<video>` element.
 
@@ -45,7 +45,7 @@ The other systems will be tested soon, and this table will be updated as each on
 - Node.js 23.6 or newer. The server runs its TypeScript files directly, with no build step.
 - [Homebrew](https://brew.sh), to install whisper.cpp
 - About 550 MB of disk space for the Whisper models
-- [Claude Code](https://claude.com/claude-code) signed in with a Claude subscription, or a Claude API key
+- [Claude Code](https://claude.com/claude-code) signed in with a Claude subscription
 
 ## Installation
 
@@ -62,7 +62,7 @@ The other systems will be tested soon, and this table will be updated as each on
    node --version
    ```
 
-3. Install Claude Code, then run `claude` once and sign in with your Claude account. The server uses this login to write the quizzes. If you'd rather use an API key, skip this step and see step 7.
+3. Install Claude Code, then run `claude` once and sign in with your Claude account. The server uses this login to write the quizzes.
 
    ```sh
    curl -fsSL https://claude.ai/install.sh | bash
@@ -103,14 +103,7 @@ The other systems will be tested soon, and this table will be updated as each on
 
 6. Load the extension in Chrome. Open `chrome://extensions`, turn on Developer mode, click Load unpacked and pick the `extension/` folder. Pin Lecture Memo to the toolbar so its icon is easy to reach.
 
-7. To use the Claude API instead of Claude Code, create `server/.env` with:
-
-   ```sh
-   LLM_PROVIDER=api
-   ANTHROPIC_API_KEY=sk-ant-...
-   ```
-
-   [Configuration](#configuration) lists the other settings.
+7. Optional: to change the model or other settings, create `server/.env`. [Configuration](#configuration) lists them.
 
 8. Check that it works. Click the Lecture Memo icon and then Start server. Whisper takes a few seconds to load, and then the label at the top of the popup reads "Server ready". Hover over it to see which model and provider will write the questions.
 
@@ -154,7 +147,7 @@ flowchart TB
     files[("server/data/sessions/*.json")]
   end
 
-  claude["Claude<br/>Claude Code or the Claude API"]
+  claude["Claude<br/>through Claude Code"]
 
   you --> popup
   you --> quiz
@@ -249,11 +242,7 @@ sequenceDiagram
   S-->>Q: session and transcript lines
   Q->>S: POST /sessions/:id/quiz
   S->>S: build the prompt from the title, URL and stamped transcript
-  alt LLM_PROVIDER=claude-code
-    S->>C: claude -p with a JSON schema, transcript on stdin
-  else LLM_PROVIDER=api
-    S->>C: Messages API with structured output
-  end
+  S->>C: claude -p with a JSON schema, prompt on stdin
   C-->>S: quiz JSON
   S->>S: validate, repair, save to the session file
   S-->>Q: quiz
@@ -262,7 +251,7 @@ sequenceDiagram
 
 The prompt has Claude list the lecture's ideas first, in order, each marked core or detail, and then write the questions from that list: at least one for every core idea, a second one from another angle for central ones, details when there's room, and a few questions that connect ideas. Claude decides how many, between 3 and 25. At least 40% are short answer, each with 2 to 4 key points to grade against, and every wrong choice in a multiple choice question carries a note on the mistake behind it. Everything is written in the lecture's language. The server refuses to ask before at least 80 words have been transcribed.
 
-With `LLM_PROVIDER=claude-code`, the server runs `claude -p` with everything a quiz doesn't need turned off: no tools, MCP servers, settings, plugins or slash commands, and no saved session. It runs in an empty working directory so no `CLAUDE.md` gets into the prompt. Both providers use the same zod schema for the output.
+The server runs `claude -p` with everything a quiz doesn't need turned off: no tools, MCP servers, settings, plugins or slash commands, and no saved session. Turning settings off also keeps `CLAUDE.md` files out of the prompt. On top of that, `claude` runs in an empty folder, `server/data/claude-cwd`, so the isolation doesn't depend on that flag alone. The rest of the server reaches Claude Code only through a small provider interface (`server/src/llm/provider.ts`), so another CLI or API can be added in its own file without touching the quiz code. Whatever the provider, the server checks the answer against the same zod schema.
 
 Before saving, the server fixes what a schema can't express. It drops wrong choices that are empty or repeat the answer, and a multiple choice question left with none becomes a short answer question. A question whose idea ids don't match any idea is tied to the idea taught just before it. The quiz page shuffles the choices, and if the transcript has grown by more than 60 words since the quiz was written (after Quiz me so far, for example), it offers to write a new set.
 
@@ -331,7 +320,7 @@ The server opens its port before it loads Whisper. The port works as a lock agai
 
 | Request                      | Sent by            | What it does                                                                                                                                                                                                                                   |
 | ---------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                | popup, native host | Says whether Whisper is loaded and which Claude provider and model are configured.                                                                                                                                                             |
+| `GET /health`                | popup, native host | Says whether Whisper is loaded and which provider and model are configured.                                                                                                                                                                    |
 | `POST /shutdown`             | popup              | Stops `whisper-server` and the server. Returns 409 while a quiz is being written.                                                                                                                                                              |
 | `GET /sessions`              | popup              | Lists past lectures, newest first, each with its review status: the questions due today and the next day more come due.                                                                                                                        |
 | `POST /sessions`             | service worker     | Creates a session from the tab's title, URL and the chosen language.                                                                                                                                                                           |
@@ -343,7 +332,7 @@ The server opens its port before it loads Whisper. The port works as a lock agai
 ## Privacy and security
 
 - Audio never leaves your computer. The server and `whisper-server` only listen on `127.0.0.1`.
-- Claude receives the transcript along with the page's title and URL, once each time you ask for a quiz. That goes through your Claude Code login or your API key, depending on `LLM_PROVIDER`.
+- Claude receives the transcript along with the page's title and URL, once each time you ask for a quiz. That goes through your Claude Code login.
 - Any website you visit can send requests to `localhost`. The server rejects requests whose `Origin` isn't a `chrome-extension://` origin, and checks the `Host` header to block DNS rebinding. Command line tools such as `curl` send no `Origin` and still work. Other installed extensions are allowed too, since the check accepts any extension origin.
 - Recording uses the `activeTab` permission, which Chrome grants when you click the extension's icon. Access to a site's pages after that is optional, and the extension only asks for it when Rewatch needs to reopen a closed tab outside YouTube.
 - Transcripts, quizzes and your answers are plain JSON files in `server/data/sessions/`, which `.gitignore` keeps out of the repository. Delete a file to forget a lecture.
@@ -352,27 +341,24 @@ The server opens its port before it loads Whisper. The port works as a lock agai
 
 Put settings in `server/.env`, one `NAME=value` per line. A server started from the popup can't see variables exported in your shell, so `.env` is the only way to configure it. With `npm start`, shell variables also work and win over the file.
 
-| Variable             | Default                               |                                                                                         |
-| -------------------- | ------------------------------------- | --------------------------------------------------------------------------------------- |
-| `LLM_PROVIDER`       | `claude-code`                         | `claude-code` runs `claude -p` with your Claude Code login. `api` calls the Claude API. |
-| `QUIZ_MODEL`         | `claude-sonnet-5-5`                   |                                                                                         |
-| `QUIZ_EFFORT`        | `medium`                              | `low`, `medium`, `high`, `xhigh` or `max`. Higher thinks harder and costs more.         |
-| `ANTHROPIC_API_KEY`  |                                       | Needed for `LLM_PROVIDER=api` (or run `ant auth login`).                                |
-| `CLAUDE_BIN`         | `claude`                              | Path to the Claude Code CLI.                                                            |
-| `WHISPER_MODEL`      | `models/ggml-large-v3-turbo-q5_0.bin` | Any whisper.cpp GGML model.                                                             |
-| `WHISPER_VAD_MODEL`  | `models/ggml-silero-v5.1.2.bin`       | Voice activity detection model. Without the file, VAD is off.                           |
-| `WHISPER_URL`        |                                       | Use a whisper-server you already run instead of starting one.                           |
-| `WHISPER_SERVER_BIN` | `whisper-server`                      |                                                                                         |
-| `WHISPER_PORT`       | `8178`                                | Port for the whisper-server the server starts.                                          |
-| `LECTURE_MEMO_DATA`  | `server/data`                         | Where sessions and logs are written.                                                    |
-| `PORT`               | `8787`                                | If you change it, also change `extension/config.js` and `manifest.json`.                |
-
-With `LLM_PROVIDER=api`, server-side refusal fallback is on: if Sonnet 5.5 declines for a policy reason, the API retries on its recommended fallback model.
+| Variable             | Default                               |                                                                                 |
+| -------------------- | ------------------------------------- | ------------------------------------------------------------------------------- |
+| `LLM_PROVIDER`       | `claude-code`                         | Runs `claude -p` with your Claude Code login. The only provider for now.        |
+| `QUIZ_MODEL`         | the provider's default                | `claude-sonnet-5-5` for Claude Code.                                            |
+| `QUIZ_EFFORT`        | `medium`                              | `low`, `medium`, `high`, `xhigh` or `max`. Higher thinks harder and costs more. |
+| `CLAUDE_BIN`         | `claude`                              | Path to the Claude Code CLI.                                                    |
+| `WHISPER_MODEL`      | `models/ggml-large-v3-turbo-q5_0.bin` | Any whisper.cpp GGML model.                                                     |
+| `WHISPER_VAD_MODEL`  | `models/ggml-silero-v5.1.2.bin`       | Voice activity detection model. Without the file, VAD is off.                   |
+| `WHISPER_URL`        |                                       | Use a whisper-server you already run instead of starting one.                   |
+| `WHISPER_SERVER_BIN` | `whisper-server`                      |                                                                                 |
+| `WHISPER_PORT`       | `8178`                                | Port for the whisper-server the server starts.                                  |
+| `LECTURE_MEMO_DATA`  | `server/data`                         | Where sessions and logs are written.                                            |
+| `PORT`               | `8787`                                | If you change it, also change `extension/config.js` and `manifest.json`.        |
 
 ## Cost
 
 - Transcription is free. On an M5, each 30 s chunk takes about 1.3 s, so an hour of lecture is under 3 minutes of total compute.
-- Questions cost one Claude call per quiz. An hour of lecture is about 15K input tokens plus several thousand output tokens, about twice as many as before the quiz listed ideas and explained each wrong choice. With Sonnet 5.5 on the API that's about $0.10 to $0.15 per quiz. Through Claude Code it comes out of your plan's usage instead.
+- Questions cost one Claude call per quiz. An hour of lecture is about 15K input tokens plus several thousand output tokens, about twice as many as before the quiz listed ideas and explained each wrong choice. Through Claude Code it comes out of your Claude plan's usage, with no separate bill.
 - Reviews cost nothing: they reuse the questions already saved.
 
 ## Limits
