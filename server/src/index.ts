@@ -1,7 +1,7 @@
-import { spawnSync } from "node:child_process";
 import http from "node:http";
 import { config } from "./config.ts";
-import { NotEnoughTranscriptError, generateQuiz } from "./quiz/generate.ts";
+import { llm } from "./llm/index.ts";
+import { NotEnoughTranscriptError, generateQuiz, quizModel } from "./quiz/generate.ts";
 import type { Quiz } from "./quiz/schema.ts";
 import {
   addChunk,
@@ -152,8 +152,9 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
     return send(res, 200, {
       ok: true,
       whisper: await whisperReady(),
-      provider: config.quiz.provider,
-      model: config.quiz.model,
+      provider: config.llm.provider,
+      providerLabel: llm.label,
+      model: quizModel,
     });
   }
   if (method === "POST" && url.pathname === "/shutdown") {
@@ -197,16 +198,6 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
   throw new HttpError(404, "Not found");
 }
 
-function checkClaudeCode(): void {
-  if (config.quiz.provider !== "claude-code") return;
-  const result = spawnSync(config.quiz.claudeBin, ["--version"], { encoding: "utf8" });
-  if (result.status !== 0) {
-    console.warn(
-      `Warning: "${config.quiz.claudeBin} --version" failed. Quiz generation needs Claude Code on PATH (or set CLAUDE_BIN).`,
-    );
-  }
-}
-
 const server = http.createServer((req, res) => {
   route(req, res).catch((error: unknown) => {
     const status = error instanceof HttpError ? error.status : error instanceof NotEnoughTranscriptError ? 422 : 500;
@@ -243,8 +234,9 @@ async function main(): Promise<void> {
   process.on("SIGTERM", shutdown);
   await listen();
   console.log(`Lecture Memo server listening on http://127.0.0.1:${config.port}`);
-  console.log(`Questions: ${config.quiz.provider} with ${config.quiz.model} (effort ${config.quiz.effort})`);
-  checkClaudeCode();
+  console.log(`Questions: ${llm.label} with ${quizModel} (effort ${config.quiz.effort})`);
+  const warning = llm.setupWarning?.();
+  if (warning) console.warn(`Warning: ${warning}`);
   console.log("Loading the Whisper model...");
   console.log(`Whisper ready at ${await startWhisper()}`);
 }

@@ -11,7 +11,7 @@ Lecture Memo is a Chrome extension (Manifest V3) plus a small local Node server.
 These are the product decisions everything else follows from. Don't trade them away without asking.
 
 - **Local first.** Audio never leaves the computer. The server and `whisper-server` listen only on `127.0.0.1`. The only thing sent out is the transcript, with the page title and URL, once per quiz, to Claude.
-- **Cheap to run on every lecture of a course.** Transcription is local and free. Quizzes go through Claude Code with the user's subscription by default (`LLM_PROVIDER=claude-code`), or the Claude API (`LLM_PROVIDER=api`). Reviews reuse saved questions and cost nothing.
+- **Cheap to run on every lecture of a course.** Transcription is local and free. Quizzes go through Claude Code with the user's subscription (`LLM_PROVIDER=claude-code`), so there's no API key or separate bill. Reviews reuse saved questions and cost nothing.
 - **Research-backed quiz design.** The quiz rules (ideas first, at least one question per core idea, at least 40% short answer, key-point grading, plausible distractors with a note on each mistake, immediate feedback, reviews at 1, 3, 7 and 21 days) come from the studies cited in the README's "Why" section. When you change one of these rules in code or in the prompt, update the README to match, and don't change one without a reason that holds up against those findings.
 - **Site-agnostic.** Nothing is tied to one website. Anything that plays sound in a Chrome tab can be transcribed, and rewatch works on any page with a standard `<video>`. Site-specific code (YouTube links, Panda Video `postMessage`) is a fallback, never a requirement.
 - **No build step.** The extension is loaded unpacked straight from `extension/`. The server runs its `.ts` files directly with Node's type stripping.
@@ -35,7 +35,8 @@ server/               Local companion server (Node, TypeScript, no framework)
   src/sessions.ts     Session JSON files, transcript lines, answers
   src/review.ts       Spaced review schedule, computed from saved answers
   src/native-host.ts  Native messaging host behind the popup's Start server button
-  src/quiz/           Prompt, zod schema and repair, Claude Code and Claude API providers
+  src/llm/            LlmProvider interface, the provider registry and the Claude Code provider
+  src/quiz/           Prompt, zod schema and repair, quiz generation
   models/             Whisper and VAD models (downloaded, gitignored)
   data/               Sessions and logs (gitignored, user data)
 scripts/
@@ -47,7 +48,7 @@ The root `package.json` only holds development tooling (Prettier, ESLint, Husky)
 
 ## Installation
 
-Requirements: macOS (the setup scripts only support macOS for now), Chrome 116+, Node.js 23.6+, Homebrew, about 550 MB of disk for the models, and Claude Code signed in or a Claude API key.
+Requirements: macOS (the setup scripts only support macOS for now), Chrome 116+, Node.js 23.6+, Homebrew, about 550 MB of disk for the models, and Claude Code signed in.
 
 1. Install the app itself:
 
@@ -65,7 +66,7 @@ Requirements: macOS (the setup scripts only support macOS for now), Chrome 116+,
 
 3. Load `extension/` in Chrome: `chrome://extensions`, Developer mode, Load unpacked.
 
-4. Optional: create `server/.env` for settings (see the README's Configuration table). `LLM_PROVIDER=api` with `ANTHROPIC_API_KEY=...` switches to the Claude API.
+4. Optional: create `server/.env` for settings (see the README's Configuration table).
 
 ## Development
 
@@ -90,7 +91,7 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs `npm run check`, so a commi
 
 ### Tooling notes
 
-- Prettier uses its defaults with `printWidth: 120` (`.prettierrc.json`). It formats JS, TS, JSON, HTML, CSS and Markdown. `.prettierignore` skips lockfiles, `server/models/` and `server/data/`. Use `// prettier-ignore` only where a layout carries meaning, like the flag/value pairs in `server/src/quiz/claude-code.ts`.
+- Prettier uses its defaults with `printWidth: 120` (`.prettierrc.json`). It formats JS, TS, JSON, HTML, CSS and Markdown. `.prettierignore` skips lockfiles, `server/models/` and `server/data/`. Use `// prettier-ignore` only where a layout carries meaning, like the flag/value pairs in `server/src/llm/claude-code.ts`.
 - ESLint uses the flat config in `eslint.config.js`: `@eslint/js` recommended everywhere, `typescript-eslint` recommended for `server/**/*.ts`, and per-file globals: browser and `chrome` for the extension, service worker for `background.js`, AudioWorklet for `pcm-worklet.js`, Node for the server. `content.js` is linted as a classic script because `chrome.scripting.executeScript` injects it as one.
 - There are two TypeScript versions on purpose. `server/` type checks with TypeScript 7. The root installs TypeScript 6.0 only because `typescript-eslint` doesn't support 7 yet and needs it to parse `.ts` files. Linting isn't type-aware, so type errors come from `npm run typecheck`, not ESLint.
 - Pinned versions: Prettier 3.10.1, ESLint 10.16.0, Husky 9.1.7. Dev dependencies are pinned exactly (`--save-exact`).
@@ -100,7 +101,7 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs `npm run check`, so a commi
 ### General
 
 - Keep the no-build setup. Don't add a bundler, transpiler or framework to the extension or the server.
-- Keep dependencies few. The server depends only on `@anthropic-ai/sdk` and `zod`. Ask before adding a runtime dependency.
+- Keep dependencies few. The server depends only on `zod`. Ask before adding a runtime dependency.
 - Don't commit anything under `server/data/` (transcripts and answers are the user's data), `server/models/`, `server/.env` or the generated `server/native-host` wrapper. `.gitignore` covers them.
 - Comments explain why, not what. The codebase uses short comments for non-obvious constraints (Chrome quirks, Whisper behavior, research rules). Keep that style.
 - When behavior that users see or that the README describes changes (HTTP API, configuration, quiz rules, review schedule, limits, cost), update the README in the same change.
@@ -112,9 +113,11 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs `npm run check`, so a commi
 - `strict` and `noUncheckedIndexedAccess` are on. Handle `undefined` from indexing rather than asserting it away.
 - Settings go through `server/src/config.ts`. The server started by the popup can't see shell variables, so every setting must work from `server/.env`.
 - The HTTP server binds `127.0.0.1` only. It rejects any `Host` other than `127.0.0.1:PORT` or `localhost:PORT` (DNS rebinding) and any `Origin` that isn't `chrome-extension://`. Requests with no `Origin`, like `curl`, are allowed. Keep those checks in front of every route.
-- Both quiz providers share the zod schema in `server/src/quiz/schema.ts`. Fix what a schema can't express in `cleanQuiz`, and keep old saved quizzes loading through `upgradeQuiz`.
-- The Claude Code provider runs `claude -p` with tools, MCP, settings, plugins, slash commands and session persistence all turned off, in an empty working directory. Keep it that way: each flag keeps tokens and context out of the quiz call.
-- Default model is `claude-sonnet-5-5`, set by `QUIZ_MODEL`.
+- The server reaches language models only through the `LlmProvider` interface in `server/src/llm/provider.ts`. Code outside `server/src/llm/` calls `generateJson` and reads `llm` from `server/src/llm/index.ts`. It never imports a provider file or checks which provider runs. A provider gets the system prompt, the user prompt, the zod schema, the model, the effort and an abort signal, and returns parsed JSON. `generateJson` applies the timeout and validates the result against the schema the same way for every provider.
+- To add a provider, add its id to `PROVIDER_IDS` in `server/src/llm/provider.ts`, write one file in `server/src/llm/` that exports an `LlmProvider`, and map the id to it in `PROVIDERS` in `server/src/llm/index.ts`. Type checking fails until every id has a provider. Put its settings under `config.llm` in `config.ts`, and document them and the new `LLM_PROVIDER` value in the README. SDKs and CLI flags stay inside that file. Its runtime dependency still needs asking first (see General).
+- The quiz zod schema lives in `server/src/quiz/schema.ts`. Fix what a schema can't express in `cleanQuiz`, and keep old saved quizzes loading through `upgradeQuiz`.
+- The Claude Code provider runs `claude -p` with tools, MCP, settings, plugins, slash commands and session persistence all turned off, in an empty working directory (`server/data/claude-cwd`). Keep it that way: each flag keeps tokens and context out of the quiz call. `--setting-sources ""` is what actually keeps `CLAUDE.md` files out (measured with Claude Code 2.1.332: a `CLAUDE.md` in the working directory itself was ignored), but the flag's name doesn't say so. The empty directory keeps the isolation from depending on that alone.
+- `QUIZ_MODEL` picks the model. When it's empty, the provider's `defaultModel` applies, which is `claude-sonnet-5-5` for Claude Code.
 
 ### Extension (JavaScript)
 

@@ -159,9 +159,7 @@ function showServer(health) {
   const pill = $("server-status");
   pill.textContent = health ? (health.whisper ? "Server ready" : "Whisper starting…") : "Server offline";
   pill.className = `pill ${health ? "ok" : "down"}`;
-  pill.title = health
-    ? `Questions by ${health.model} via ${health.provider === "api" ? "the Claude API" : "Claude Code"}`
-    : "";
+  pill.title = health ? `Questions by ${health.model} via ${health.providerLabel ?? health.provider}` : "";
   render();
   if (health) renderHistory();
   else {
