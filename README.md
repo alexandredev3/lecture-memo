@@ -74,7 +74,7 @@ The other systems will be tested soon, and this table will be updated as each on
 4. Download this repository:
 
    ```sh
-   git clone https://github.com/<your-account>/lecture-memo.git
+   git clone https://github.com/alexandredev3/lecture-memo.git
    cd lecture-memo
    ```
 
