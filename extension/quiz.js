@@ -383,7 +383,6 @@ function shortAnswer(question, index) {
 
   function show() {
     reveal.hidden = true;
-    input.readOnly = true;
     const hasChecklist = question.key_elements.length > 0;
     feedback.replaceChildren(
       el("p", { class: "label" }, "Model answer"),
