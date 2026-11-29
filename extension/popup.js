@@ -78,20 +78,23 @@ function sessionRow(session, metaText, label, onClick) {
 }
 
 async function renderHistory() {
-  let sessions = [];
+  let sessions;
   try {
     sessions = await api("/sessions");
   } catch {
     return;
   }
-  const dateOf = (session) => new Date(session.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const dateOf = (session) =>
+    new Date(session.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
   // Every lecture with questions due, however old: reviews only work if they happen.
   const due = sessions.filter((s) => (s.review?.questionIds.length ?? 0) > 0);
   $("due-sessions").replaceChildren(
     ...due.map((s) => {
       const count = s.review.questionIds.length;
-      return sessionRow(s, `${count} question${count === 1 ? "" : "s"} due · ${dateOf(s)}`, "Review", () => openQuiz(s.id, "review"));
+      return sessionRow(s, `${count} question${count === 1 ? "" : "s"} due · ${dateOf(s)}`, "Review", () =>
+        openQuiz(s.id, "review"),
+      );
     }),
   );
   $("reviews").hidden = due.length === 0;
@@ -122,7 +125,14 @@ async function startListening() {
     const language = $("language").value;
     chrome.storage.local.set({ language }).catch(() => {});
     const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
-    await toBackground({ type: "start", tabId: tab.id, streamId, title: tab.title ?? "", url: tab.url ?? "", language });
+    await toBackground({
+      type: "start",
+      tabId: tab.id,
+      streamId,
+      title: tab.title ?? "",
+      url: tab.url ?? "",
+      language,
+    });
   } catch (error) {
     showMessage(error.message);
   } finally {
@@ -149,7 +159,9 @@ function showServer(health) {
   const pill = $("server-status");
   pill.textContent = health ? (health.whisper ? "Server ready" : "Whisper starting…") : "Server offline";
   pill.className = `pill ${health ? "ok" : "down"}`;
-  pill.title = health ? `Questions by ${health.model} via ${health.provider === "api" ? "the Claude API" : "Claude Code"}` : "";
+  pill.title = health
+    ? `Questions by ${health.model} via ${health.provider === "api" ? "the Claude API" : "Claude Code"}`
+    : "";
   render();
   if (health) renderHistory();
   else {

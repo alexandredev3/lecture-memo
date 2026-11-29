@@ -88,7 +88,10 @@ const EXCERPT_SECONDS = 60;
 function transcriptAround(time) {
   const lines = session.transcript ?? [];
   // Questions cite a line's [mm:ss] marker, which is its start time rounded down.
-  const at = Math.max(0, lines.findLastIndex((line) => Math.floor(line.time) <= time));
+  const at = Math.max(
+    0,
+    lines.findLastIndex((line) => Math.floor(line.time) <= time),
+  );
   const start = Math.max(0, at - 1);
   let end = at + 1;
   while (end < lines.length && lines[end].time < time + EXCERPT_SECONDS) end++;
@@ -164,7 +167,8 @@ function renderHeader() {
 function renderDueBanner() {
   const due = session.summary.review?.questionIds.length ?? 0;
   $("due").hidden = reviewMode || due === 0;
-  $("due-text").textContent = `${plural(due, "question", "questions")} from this lecture ${due === 1 ? "is" : "are"} due for review.`;
+  $("due-text").textContent =
+    `${plural(due, "question", "questions")} from this lecture ${due === 1 ? "is" : "are"} due for review.`;
 }
 
 function reviewUrl() {
@@ -220,9 +224,14 @@ function multipleChoice(question, index) {
       else if (option === picked) button.classList.add("wrong");
     }
     // Say what's wrong with the choice they made before explaining the right one.
-    const aboutPick = !correct && picked.why_wrong
-      ? [el("p", { class: "label" }, "Your choice"), el("p", {}, picked.why_wrong), el("p", { class: "label" }, "The answer")]
-      : [];
+    const aboutPick =
+      !correct && picked.why_wrong
+        ? [
+            el("p", { class: "label" }, "Your choice"),
+            el("p", {}, picked.why_wrong),
+            el("p", { class: "label" }, "The answer"),
+          ]
+        : [];
     feedback.replaceChildren(
       el("p", { class: `verdict ${correct ? "good" : "bad"}` }, correct ? "Correct." : "Not quite."),
       ...aboutPick,
@@ -240,7 +249,17 @@ function multipleChoice(question, index) {
   const recall = el(
     "div",
     { class: "recall" },
-    el("button", { class: "primary", onclick: () => { recall.remove(); choices.hidden = false; } }, "Show choices"),
+    el(
+      "button",
+      {
+        class: "primary",
+        onclick: () => {
+          recall.remove();
+          choices.hidden = false;
+        },
+      },
+      "Show choices",
+    ),
     el("span", { class: "muted" }, "Think of the answer before you look."),
   );
   return [recall, choices, feedback];
@@ -330,7 +349,11 @@ function renderNothingDue() {
       {},
       el("p", {}, el("strong", {}, "Nothing to review in this lecture today.")),
       el("p", { class: "muted" }, nextReviewText()),
-      el("p", {}, el("a", { href: `quiz.html?session=${encodeURIComponent(sessionId)}` }, "Take the whole quiz instead")),
+      el(
+        "p",
+        {},
+        el("a", { href: `quiz.html?session=${encodeURIComponent(sessionId)}` }, "Take the whole quiz instead"),
+      ),
     ),
   );
 }
@@ -361,7 +384,11 @@ function renderQuiz() {
         el(
           "div",
           { class: "question-head" },
-          el("span", {}, `Question ${index + 1} · ${question.kind === "multiple_choice" ? "Multiple choice" : "Short answer"}`),
+          el(
+            "span",
+            {},
+            `Question ${index + 1} · ${question.kind === "multiple_choice" ? "Multiple choice" : "Short answer"}`,
+          ),
         ),
         el("p", { class: "question-text" }, question.question),
         ...(question.kind === "multiple_choice" ? multipleChoice(question, index) : shortAnswer(question, index)),
@@ -385,7 +412,11 @@ function renderSummary() {
   if (missed.length > 0) {
     children.push(
       el("h3", {}, "Worth rewatching"),
-      el("ul", { class: "timed" }, ...missed.map((q) => el("li", {}, timeButton(q.timestamp_seconds), el("span", {}, q.question)))),
+      el(
+        "ul",
+        { class: "timed" },
+        ...missed.map((q) => el("li", {}, timeButton(q.timestamp_seconds), el("span", {}, q.question))),
+      ),
     );
   }
   if (quiz.key_points) {
@@ -397,7 +428,11 @@ function renderSummary() {
     if (core.length > 0) {
       children.push(
         el("h3", {}, "Key ideas"),
-        el("ul", { class: "timed" }, ...core.map((idea) => el("li", {}, timeButton(idea.timestamp_seconds), el("span", {}, idea.idea)))),
+        el(
+          "ul",
+          { class: "timed" },
+          ...core.map((idea) => el("li", {}, timeButton(idea.timestamp_seconds), el("span", {}, idea.idea))),
+        ),
       );
     }
   }
@@ -407,7 +442,11 @@ function renderSummary() {
 
 /** New questions replace the old ones and their answers, so the review schedule starts over. */
 async function regenerate() {
-  if (session.quiz?.answers.length > 0 && !confirm("A new set of questions starts this lecture's review schedule over. Write new questions?")) return;
+  if (
+    session.quiz?.answers.length > 0 &&
+    !confirm("A new set of questions starts this lecture's review schedule over. Write new questions?")
+  )
+    return;
   await generate();
 }
 
@@ -422,7 +461,11 @@ async function generate() {
       "div",
       {},
       el("p", {}, el("strong", {}, "Claude is writing your questions…")),
-      el("p", { class: "muted" }, `From ${session.summary.words.toLocaleString()} words of transcript. This usually takes under a minute.`),
+      el(
+        "p",
+        { class: "muted" },
+        `From ${session.summary.words.toLocaleString()} words of transcript. This usually takes under a minute.`,
+      ),
     ),
     { busy: true },
   );

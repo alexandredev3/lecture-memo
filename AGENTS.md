@@ -1,0 +1,130 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository. The [README](README.md) is the user-facing description of the product and goes into more depth on how each part works. This file covers what you need to change the code safely.
+
+## What this is
+
+Lecture Memo is a Chrome extension (Manifest V3) plus a small local Node server. The extension records the audio of the lecture playing in a browser tab. The server transcribes it on the user's computer with whisper.cpp and asks Claude to turn the transcript into a quiz. Every question links back to the moment in the video where the topic is taught, and questions come back later in spaced reviews.
+
+## Premises
+
+These are the product decisions everything else follows from. Don't trade them away without asking.
+
+- **Local first.** Audio never leaves the computer. The server and `whisper-server` listen only on `127.0.0.1`. The only thing sent out is the transcript, with the page title and URL, once per quiz, to Claude.
+- **Cheap to run on every lecture of a course.** Transcription is local and free. Quizzes go through Claude Code with the user's subscription by default (`LLM_PROVIDER=claude-code`), or the Claude API (`LLM_PROVIDER=api`). Reviews reuse saved questions and cost nothing.
+- **Research-backed quiz design.** The quiz rules (ideas first, at least one question per core idea, at least 40% short answer, key-point grading, plausible distractors with a note on each mistake, immediate feedback, reviews at 1, 3, 7 and 21 days) come from the studies cited in the README's "Why" section. When you change one of these rules in code or in the prompt, update the README to match, and don't change one without a reason that holds up against those findings.
+- **Site-agnostic.** Nothing is tied to one website. Anything that plays sound in a Chrome tab can be transcribed, and rewatch works on any page with a standard `<video>`. Site-specific code (YouTube links, Panda Video `postMessage`) is a fallback, never a requirement.
+- **No build step.** The extension is loaded unpacked straight from `extension/`. The server runs its `.ts` files directly with Node's type stripping.
+
+## Layout
+
+```
+extension/            Chrome extension, plain JavaScript (ES modules), HTML and CSS
+  manifest.json       MV3 manifest. Its fixed `key` pins the extension ID on every computer
+  background.js       Service worker: recording state, offscreen document, content script injection
+  offscreen.js        Captures tab audio, cuts ~30 s chunks at quiet points, uploads WAV
+  pcm-worklet.js      AudioWorklet: downmixes to mono in 2048-sample blocks
+  content.js          Injected into the lecture tab: reads and sets the video position
+  popup.*             Toolbar popup: start/stop, server control, history, due reviews
+  quiz.*              Quiz and review page
+  config.js           SERVER_URL and helpers shared by the extension pages
+server/               Local companion server (Node, TypeScript, no framework)
+  src/index.ts        HTTP server on 127.0.0.1:8787, routing, Origin/Host checks
+  src/config.ts       Settings from env vars and server/.env
+  src/whisper.ts      Starts and talks to whisper-server
+  src/sessions.ts     Session JSON files, transcript lines, answers
+  src/review.ts       Spaced review schedule, computed from saved answers
+  src/native-host.ts  Native messaging host behind the popup's Start server button
+  src/quiz/           Prompt, zod schema and repair, Claude Code and Claude API providers
+  models/             Whisper and VAD models (downloaded, gitignored)
+  data/               Sessions and logs (gitignored, user data)
+scripts/
+  setup.sh                One-time setup: whisper.cpp, models, server packages, native host
+  install-native-host.sh  Registers the native messaging host with Chromium browsers on macOS
+```
+
+The root `package.json` only holds development tooling (Prettier, ESLint, Husky). The server's runtime dependencies live in `server/package.json`.
+
+## Installation
+
+Requirements: macOS (the setup scripts only support macOS for now), Chrome 116+, Node.js 23.6+, Homebrew, about 550 MB of disk for the models, and Claude Code signed in or a Claude API key.
+
+1. Install the app itself:
+
+   ```sh
+   ./scripts/setup.sh
+   ```
+
+   It installs whisper.cpp with Homebrew, downloads the models into `server/models/`, runs `npm install` in `server/` and registers the native messaging host. It skips steps already done, so it's safe to rerun.
+
+2. Install the development tooling at the repository root. This also installs the Husky git hooks through the `prepare` script:
+
+   ```sh
+   npm install
+   ```
+
+3. Load `extension/` in Chrome: `chrome://extensions`, Developer mode, Load unpacked.
+
+4. Optional: create `server/.env` for settings (see the README's Configuration table). `LLM_PROVIDER=api` with `ANTHROPIC_API_KEY=...` switches to the Claude API.
+
+## Development
+
+- **Extension:** edit files in `extension/`, then click reload on the extension's card in `chrome://extensions`. Reopen the popup or quiz page to pick up changes.
+- **Server:** `cd server && npm start`, or use Stop server / Start server in the popup. When the popup starts it, output goes to `server/data/server.log`.
+- **Native host:** rerun `scripts/install-native-host.sh` after moving the folder or switching Node versions. `--uninstall` removes it.
+
+### Checks
+
+Run these from the repository root:
+
+| Command                | What it does                                                    |
+| ---------------------- | --------------------------------------------------------------- |
+| `npm run format`       | Formats every file with Prettier                                |
+| `npm run format:check` | Fails if any file isn't formatted                               |
+| `npm run lint`         | ESLint over the extension, the server and the root config files |
+| `npm run lint:fix`     | ESLint with autofix                                             |
+| `npm run typecheck`    | `tsc --noEmit` in `server/` (TypeScript 7)                      |
+| `npm run check`        | All three checks: format, lint, typecheck                       |
+
+The Husky pre-commit hook (`.husky/pre-commit`) runs `npm run check`, so a commit fails until formatting, lint and types are clean. Run `npm run format` and `npm run lint:fix` before committing instead of skipping the hook. There are no automated tests yet. Check changes by running the app: record a short lecture, generate a quiz and try rewatch.
+
+### Tooling notes
+
+- Prettier uses its defaults with `printWidth: 120` (`.prettierrc.json`). It formats JS, TS, JSON, HTML, CSS and Markdown. `.prettierignore` skips lockfiles, `server/models/` and `server/data/`. Use `// prettier-ignore` only where a layout carries meaning, like the flag/value pairs in `server/src/quiz/claude-code.ts`.
+- ESLint uses the flat config in `eslint.config.js`: `@eslint/js` recommended everywhere, `typescript-eslint` recommended for `server/**/*.ts`, and per-file globals: browser and `chrome` for the extension, service worker for `background.js`, AudioWorklet for `pcm-worklet.js`, Node for the server. `content.js` is linted as a classic script because `chrome.scripting.executeScript` injects it as one.
+- There are two TypeScript versions on purpose. `server/` type checks with TypeScript 7. The root installs TypeScript 6.0 only because `typescript-eslint` doesn't support 7 yet and needs it to parse `.ts` files. Linting isn't type-aware, so type errors come from `npm run typecheck`, not ESLint.
+- Pinned versions: Prettier 3.10.1, ESLint 10.16.0, Husky 9.1.7. Dev dependencies are pinned exactly (`--save-exact`).
+
+## Rules
+
+### General
+
+- Keep the no-build setup. Don't add a bundler, transpiler or framework to the extension or the server.
+- Keep dependencies few. The server depends only on `@anthropic-ai/sdk` and `zod`. Ask before adding a runtime dependency.
+- Don't commit anything under `server/data/` (transcripts and answers are the user's data), `server/models/`, `server/.env` or the generated `server/native-host` wrapper. `.gitignore` covers them.
+- Comments explain why, not what. The codebase uses short comments for non-obvious constraints (Chrome quirks, Whisper behavior, research rules). Keep that style.
+- When behavior that users see or that the README describes changes (HTTP API, configuration, quiz rules, review schedule, limits, cost), update the README in the same change.
+
+### Server (TypeScript)
+
+- Node runs the `.ts` files directly, so only erasable TypeScript syntax is allowed (`erasableSyntaxOnly`): no `enum`, no `namespace`, no parameter properties. Use `as const` arrays and union types instead.
+- Import local files with the `.ts` extension (`import { config } from "./config.ts"`) and use `import type` for types (`verbatimModuleSyntax`).
+- `strict` and `noUncheckedIndexedAccess` are on. Handle `undefined` from indexing rather than asserting it away.
+- Settings go through `server/src/config.ts`. The server started by the popup can't see shell variables, so every setting must work from `server/.env`.
+- The HTTP server binds `127.0.0.1` only. It rejects any `Host` other than `127.0.0.1:PORT` or `localhost:PORT` (DNS rebinding) and any `Origin` that isn't `chrome-extension://`. Requests with no `Origin`, like `curl`, are allowed. Keep those checks in front of every route.
+- Both quiz providers share the zod schema in `server/src/quiz/schema.ts`. Fix what a schema can't express in `cleanQuiz`, and keep old saved quizzes loading through `upgradeQuiz`.
+- The Claude Code provider runs `claude -p` with tools, MCP, settings, plugins, slash commands and session persistence all turned off, in an empty working directory. Keep it that way: each flag keeps tokens and context out of the quiz call.
+- Default model is `claude-sonnet-5-5`, set by `QUIZ_MODEL`.
+
+### Extension (JavaScript)
+
+- Plain JavaScript ES modules, no TypeScript, no dependencies. Shared helpers go in `config.js`.
+- `content.js` is a classic script wrapped in an IIFE with an injection guard. Don't add `import` or `export` to it.
+- Ask only for permissions the feature needs. Recording relies on `activeTab`. Host access to other sites is optional and requested only when Rewatch needs it.
+- The server port appears in `extension/config.js`, `extension/manifest.json` (`host_permissions`) and `server/src/config.ts`. Change all three together.
+- Don't change the manifest `key`. It fixes the extension ID that the native messaging host allows.
+
+### Commits
+
+- Write the subject in the imperative mood, short and specific ("Document idea-based quizzes and spaced reviews"). Use the body to explain why the change was made and what it affects.
+- Let the pre-commit hook run. Don't use `--no-verify`.

@@ -88,7 +88,10 @@ async function handleChunk(session: Session, req: http.IncomingMessage, params: 
   });
 
   // Lock the language once a chunk has enough speech to be sure, so later chunks don't flip.
-  const text = result.segments.map((s) => s.text).join("").trim();
+  const text = result.segments
+    .map((s) => s.text)
+    .join("")
+    .trim();
   if (session.language === "auto" && !session.detectedLanguage && result.language && text.split(/\s+/).length >= 8) {
     await saveDetectedLanguage(session, result.language);
   }
@@ -116,7 +119,8 @@ async function handleAnswer(session: Session, body: Record<string, unknown>) {
   const quiz = session.quiz;
   if (!quiz) throw new HttpError(404, "This lecture has no questions yet");
   // The page may still show a set that has since been replaced, whose question ids mean something else now.
-  if (body.quiz !== quiz.generatedAt) throw new HttpError(409, "These questions were replaced by a newer set. Reload the page.");
+  if (body.quiz !== quiz.generatedAt)
+    throw new HttpError(409, "These questions were replaced by a newer set. Reload the page.");
   const question = quiz.questions.find((q) => q.id === body.question_id);
   if (!question || typeof body.correct !== "boolean") throw new HttpError(400, "Expected question_id and correct");
 
@@ -153,7 +157,8 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
     });
   }
   if (method === "POST" && url.pathname === "/shutdown") {
-    if (quizzesInFlight.size > 0) throw new HttpError(409, "Claude is still writing a quiz. Stop the server once it's done.");
+    if (quizzesInFlight.size > 0)
+      throw new HttpError(409, "Claude is still writing a quiz. Stop the server once it's done.");
     res.on("finish", shutdown);
     return send(res, 200, { ok: true });
   }
@@ -196,7 +201,9 @@ function checkClaudeCode(): void {
   if (config.quiz.provider !== "claude-code") return;
   const result = spawnSync(config.quiz.claudeBin, ["--version"], { encoding: "utf8" });
   if (result.status !== 0) {
-    console.warn(`Warning: "${config.quiz.claudeBin} --version" failed. Quiz generation needs Claude Code on PATH (or set CLAUDE_BIN).`);
+    console.warn(
+      `Warning: "${config.quiz.claudeBin} --version" failed. Quiz generation needs Claude Code on PATH (or set CLAUDE_BIN).`,
+    );
   }
 }
 
@@ -219,7 +226,11 @@ function shutdown(): void {
 function listen(): Promise<void> {
   return new Promise((resolve, reject) => {
     server.once("error", (error: NodeJS.ErrnoException) => {
-      reject(error.code === "EADDRINUSE" ? new Error(`Port ${config.port} is in use. Is the Lecture Memo server already running?`) : error);
+      reject(
+        error.code === "EADDRINUSE"
+          ? new Error(`Port ${config.port} is in use. Is the Lecture Memo server already running?`)
+          : error,
+      );
     });
     server.listen(config.port, "127.0.0.1", resolve);
   });

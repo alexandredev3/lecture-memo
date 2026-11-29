@@ -51,7 +51,12 @@ async function health(port: number): Promise<{ whisper: boolean } | null> {
 /** The last line the server printed after `offset`, which says why it stopped. */
 function lastLogLine(logPath: string, offset: number): string {
   const lines = fs.readFileSync(logPath).subarray(offset).toString("utf8").split("\n");
-  return lines.map((line) => line.trim()).filter(Boolean).at(-1) ?? "";
+  return (
+    lines
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .at(-1) ?? ""
+  );
 }
 
 async function start(): Promise<Reply> {

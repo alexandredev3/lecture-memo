@@ -40,7 +40,12 @@ export function formatTime(seconds: number): string {
 }
 
 /** Without a `count`, the number of questions follows the number of ideas, within the bounds above. */
-export function buildUserPrompt(input: { title: string; url: string; lines: TranscriptLine[]; count?: number }): string {
+export function buildUserPrompt(input: {
+  title: string;
+  url: string;
+  lines: TranscriptLine[];
+  count?: number;
+}): string {
   const transcript = input.lines.map((line) => `[${formatTime(line.time)}] ${line.text}`).join("\n");
   const size =
     input.count === undefined

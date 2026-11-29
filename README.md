@@ -18,7 +18,7 @@ Lecture Memo writes them for you. You press play and watch as usual. When the le
 - Each answer comes with an explanation in the lecturer's own terms. Explanations helped as much as showing only the correct answer on repeated questions, and more on new questions that needed inference ([Butler, Godbole & Marsh, 2013](https://scholars.duke.edu/publication/746629)).
 - Questions mix definitions and key facts with why, how and apply questions. Quizzes made only of fact questions didn't improve scores on higher-order questions. Higher-order and mixed quizzes did, and mixed quizzes did best overall ([Agarwal, 2019](https://www.learningscientists.org/blog/2019/6/27-1)). Practice tests also carry over best to application and inference questions (Pan & Rickard, 2018), so an application question can describe a case the lecture didn't. The topics stay in lecture order, with a few questions that ask you to tell apart concepts taught at different points: mixing topics helps most when they're easy to confuse, and less with explanatory material ([Brunmair & Richter, 2019](https://pubmed.ncbi.nlm.nih.gov/31556629/)).
 - The wrong choices in multiple-choice questions are meant to be plausible: typical misconceptions and near-misses. Multiple choice works as recall practice when the wrong choices are tempting enough to compete with the right one ([Little et al., 2012](https://www.psychologicalscience.org/journals/psychological-science/0956797612443370/)). The choices are about as long as each other, never "all of the above" or "none of the above", and questions aren't phrased in the negative, following the item-writing guidelines reviewed by [Haladyna et al. (2002)](https://experts.umn.edu/en/publications/a-review-of-multiple-choice-item-writing-guidelines-for-classroom/). A question has three choices when there's no good fourth, since three work about as well as four or five ([Rodriguez, 2005](https://www.scilit.net/publications/7472f847c6d87e2d4bf7669f305be3c8)).
-- The explanation appears as soon as you answer. Students sometimes learn the wrong choices on a multiple-choice test as facts and repeat them later ([Roediger & Marsh, 2005](https://profiles.wustl.edu/en/publications/the-positive-and-negative-consequences-of-multiple-choice-testing/)), and immediate feedback mostly cancels that out ([Butler & Roediger, 2008](https://pubmed.ncbi.nlm.nih.gov/18491500/)). When you pick a wrong choice, you also see the mistake behind that choice. Confident wrong answers are the ones feedback corrects best ([Butterfield & Metcalfe, 2001](https://en.wikipedia.org/wiki/Hypercorrection_(psychology))).
+- The explanation appears as soon as you answer. Students sometimes learn the wrong choices on a multiple-choice test as facts and repeat them later ([Roediger & Marsh, 2005](https://profiles.wustl.edu/en/publications/the-positive-and-negative-consequences-of-multiple-choice-testing/)), and immediate feedback mostly cancels that out ([Butler & Roediger, 2008](https://pubmed.ncbi.nlm.nih.gov/18491500/)). When you pick a wrong choice, you also see the mistake behind that choice. Confident wrong answers are the ones feedback corrects best ([Butterfield & Metcalfe, 2001](<https://en.wikipedia.org/wiki/Hypercorrection_(psychology)>)).
 - The questions come back in reviews, one day after the quiz and then 3, 7 and 21 days apart while you keep getting them right. Spacing practice out is the other technique Dunlosky et al. rated high utility, and the number of quizzes was one of the factors that changed the effect in Yang et al. In a review, multiple-choice options stay hidden until you've tried to recall the answer, because the choices may look familiar by then. Recalling before seeing the options is the hybrid format in [Smith & Karpicke (2014)](https://learninglab.psych.purdue.edu/downloads/2014/2014_Smith_Karpicke_Memory.pdf).
 - You can also ask for a quiz partway through. Quizzes placed between parts of an online lecture cut mind-wandering by about half, although that study used a single lecture ([Szpunar et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3631699/)).
 
@@ -30,12 +30,12 @@ Nothing in the extension is tied to one website either. Anything that plays soun
 
 ## Tested on
 
-| OS | CPU | Status | Tested with |
-|---|---|---|---|
-| macOS | Apple Silicon (arm64) | Tested | macOS 26.6, Chrome 158, Node 24.15, whisper.cpp 1.9.6 |
-| macOS | Intel (x86_64) | Testing soon | |
-| Linux | any | Testing soon | |
-| Windows | any | Testing soon | |
+| OS      | CPU                   | Status       | Tested with                                           |
+| ------- | --------------------- | ------------ | ----------------------------------------------------- |
+| macOS   | Apple Silicon (arm64) | Tested       | macOS 26.6, Chrome 158, Node 24.15, whisper.cpp 1.9.6 |
+| macOS   | Intel (x86_64)        | Testing soon |                                                       |
+| Linux   | any                   | Testing soon |                                                       |
+| Windows | any                   | Testing soon |                                                       |
 
 The other systems will be tested soon, and this table will be updated as each one is checked. Until then, the setup scripts only run on macOS. `setup.sh` installs whisper.cpp with Homebrew, and `install-native-host.sh` writes to the folders where macOS browsers look for native messaging hosts. On another system you would have to install whisper.cpp yourself and start the server with `npm start`.
 
@@ -329,16 +329,16 @@ The server opens its port before it loads Whisper. The port works as a lock agai
 
 ### Local HTTP API
 
-| Request | Sent by | What it does |
-|---|---|---|
-| `GET /health` | popup, native host | Says whether Whisper is loaded and which Claude provider and model are configured. |
-| `POST /shutdown` | popup | Stops `whisper-server` and the server. Returns 409 while a quiz is being written. |
-| `GET /sessions` | popup | Lists past lectures, newest first, each with its review status: the questions due today and the next day more come due. |
-| `POST /sessions` | service worker | Creates a session from the tab's title, URL and the chosen language. |
-| `GET /sessions/:id` | quiz page | Returns the session with its transcript as timestamped lines and its review status. |
-| `POST /sessions/:id/chunks` | offscreen document | Transcribes one WAV chunk. Query parameters: `index`, `captureTime`, `duration`, plus `videoTime` and `rate` when the video position is known. |
-| `POST /sessions/:id/quiz` | quiz page | Writes and saves a new quiz. Without a body, Claude picks the number of questions, between 3 and 25. The optional body `{"count": n}` asks for exactly n, from 1 to 30. Requests that arrive while a quiz is being written get that same quiz. |
-| `POST /sessions/:id/answers` | quiz page | Saves one answer, `{"quiz": generatedAt, "question_id": "q3", "correct": true}`, and returns the updated review status. Returns 409 if the quiz has been replaced since the page loaded it. |
+| Request                      | Sent by            | What it does                                                                                                                                                                                                                                   |
+| ---------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                | popup, native host | Says whether Whisper is loaded and which Claude provider and model are configured.                                                                                                                                                             |
+| `POST /shutdown`             | popup              | Stops `whisper-server` and the server. Returns 409 while a quiz is being written.                                                                                                                                                              |
+| `GET /sessions`              | popup              | Lists past lectures, newest first, each with its review status: the questions due today and the next day more come due.                                                                                                                        |
+| `POST /sessions`             | service worker     | Creates a session from the tab's title, URL and the chosen language.                                                                                                                                                                           |
+| `GET /sessions/:id`          | quiz page          | Returns the session with its transcript as timestamped lines and its review status.                                                                                                                                                            |
+| `POST /sessions/:id/chunks`  | offscreen document | Transcribes one WAV chunk. Query parameters: `index`, `captureTime`, `duration`, plus `videoTime` and `rate` when the video position is known.                                                                                                 |
+| `POST /sessions/:id/quiz`    | quiz page          | Writes and saves a new quiz. Without a body, Claude picks the number of questions, between 3 and 25. The optional body `{"count": n}` asks for exactly n, from 1 to 30. Requests that arrive while a quiz is being written get that same quiz. |
+| `POST /sessions/:id/answers` | quiz page          | Saves one answer, `{"quiz": generatedAt, "question_id": "q3", "correct": true}`, and returns the updated review status. Returns 409 if the quiz has been replaced since the page loaded it.                                                    |
 
 ## Privacy and security
 
@@ -352,20 +352,20 @@ The server opens its port before it loads Whisper. The port works as a lock agai
 
 Put settings in `server/.env`, one `NAME=value` per line. A server started from the popup can't see variables exported in your shell, so `.env` is the only way to configure it. With `npm start`, shell variables also work and win over the file.
 
-| Variable | Default | |
-|---|---|---|
-| `LLM_PROVIDER` | `claude-code` | `claude-code` runs `claude -p` with your Claude Code login. `api` calls the Claude API. |
-| `QUIZ_MODEL` | `claude-sonnet-5-5` | |
-| `QUIZ_EFFORT` | `medium` | `low`, `medium`, `high`, `xhigh` or `max`. Higher thinks harder and costs more. |
-| `ANTHROPIC_API_KEY` | | Needed for `LLM_PROVIDER=api` (or run `ant auth login`). |
-| `CLAUDE_BIN` | `claude` | Path to the Claude Code CLI. |
-| `WHISPER_MODEL` | `models/ggml-large-v3-turbo-q5_0.bin` | Any whisper.cpp GGML model. |
-| `WHISPER_VAD_MODEL` | `models/ggml-silero-v5.1.2.bin` | Voice activity detection model. Without the file, VAD is off. |
-| `WHISPER_URL` | | Use a whisper-server you already run instead of starting one. |
-| `WHISPER_SERVER_BIN` | `whisper-server` | |
-| `WHISPER_PORT` | `8178` | Port for the whisper-server the server starts. |
-| `LECTURE_MEMO_DATA` | `server/data` | Where sessions and logs are written. |
-| `PORT` | `8787` | If you change it, also change `extension/config.js` and `manifest.json`. |
+| Variable             | Default                               |                                                                                         |
+| -------------------- | ------------------------------------- | --------------------------------------------------------------------------------------- |
+| `LLM_PROVIDER`       | `claude-code`                         | `claude-code` runs `claude -p` with your Claude Code login. `api` calls the Claude API. |
+| `QUIZ_MODEL`         | `claude-sonnet-5-5`                   |                                                                                         |
+| `QUIZ_EFFORT`        | `medium`                              | `low`, `medium`, `high`, `xhigh` or `max`. Higher thinks harder and costs more.         |
+| `ANTHROPIC_API_KEY`  |                                       | Needed for `LLM_PROVIDER=api` (or run `ant auth login`).                                |
+| `CLAUDE_BIN`         | `claude`                              | Path to the Claude Code CLI.                                                            |
+| `WHISPER_MODEL`      | `models/ggml-large-v3-turbo-q5_0.bin` | Any whisper.cpp GGML model.                                                             |
+| `WHISPER_VAD_MODEL`  | `models/ggml-silero-v5.1.2.bin`       | Voice activity detection model. Without the file, VAD is off.                           |
+| `WHISPER_URL`        |                                       | Use a whisper-server you already run instead of starting one.                           |
+| `WHISPER_SERVER_BIN` | `whisper-server`                      |                                                                                         |
+| `WHISPER_PORT`       | `8178`                                | Port for the whisper-server the server starts.                                          |
+| `LECTURE_MEMO_DATA`  | `server/data`                         | Where sessions and logs are written.                                                    |
+| `PORT`               | `8787`                                | If you change it, also change `extension/config.js` and `manifest.json`.                |
 
 With `LLM_PROVIDER=api`, server-side refusal fallback is on: if Sonnet 5.5 declines for a policy reason, the API retries on its recommended fallback model.
 
