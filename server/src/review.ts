@@ -7,7 +7,7 @@ import type { Answer, Idea, Quiz } from "./quiz/schema.ts";
  */
 const INTERVAL_DAYS = [1, 3, 7, 21];
 
-/** A review day starts at 4am, so a quiz taken late at night comes back the next day, not right after midnight. */
+/** A review day runs from 4am to 4am, so studying past midnight counts as the same evening and the next day starts after a night's sleep. */
 const DAY_START_HOUR = 4;
 
 /** The local calendar day an instant counts toward, as YYYY-MM-DD. */

@@ -154,13 +154,17 @@ function tabLoaded(tabId) {
     const timer = setTimeout(() => finish(false), PAGE_LOAD_MS);
     chrome.tabs.onUpdated.addListener(onUpdated);
     chrome.tabs.onRemoved.addListener(onRemoved);
-    chrome.tabs.get(tabId).then((tab) => tab.status === "complete" && finish(true), () => finish(false));
+    chrome.tabs.get(tabId).then(
+      (tab) => tab.status === "complete" && finish(true),
+      () => finish(false),
+    );
   });
 }
 
 /** Seeks in `tabId`, injecting the content script first if the page doesn't have it (needs site access). */
 async function seekInTab(tabId, url, time, timeoutMs) {
-  const ask = () => chrome.tabs.sendMessage(tabId, { type: "lecture-memo:seek", url, time, timeoutMs }).catch(() => null);
+  const ask = () =>
+    chrome.tabs.sendMessage(tabId, { type: "lecture-memo:seek", url, time, timeoutMs }).catch(() => null);
   let reply = await ask();
   if (!reply && (await injectContentScript(tabId))) reply = await ask();
   return reply?.ok === true;

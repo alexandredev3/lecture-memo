@@ -19,6 +19,7 @@ const { $schema: _metaSchema, ...quizJsonSchema } = z.toJSONSchema(QuizSchema);
 // These flags strip Claude Code down to a single structured-output call. Without them it
 // loads your plugins, MCP servers and skills, which adds ~150K tokens to every request.
 function baseArgs(system: string): string[] {
+  // prettier-ignore
   return [
     "-p",
     "Write the study questions for the lecture transcript provided on stdin.",
@@ -54,7 +55,9 @@ export function generateWithClaudeCode(system: string, user: string): Promise<Qu
     child.stderr.on("data", (d: Buffer) => (stderr += d));
     child.on("error", (err) => {
       clearTimeout(timer);
-      reject(new Error(`Could not run "${config.quiz.claudeBin}": ${err.message}. Is Claude Code installed and on PATH?`));
+      reject(
+        new Error(`Could not run "${config.quiz.claudeBin}": ${err.message}. Is Claude Code installed and on PATH?`),
+      );
     });
     child.on("close", (code) => {
       clearTimeout(timer);

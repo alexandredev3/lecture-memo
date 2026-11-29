@@ -123,7 +123,8 @@ function emit(r, end) {
     // The video is now at the end of the carried-over audio; step back to where the next chunk starts.
     const carried = r.frames / r.sampleRate;
     askVideoTime().then((video) => {
-      if (video) r.chunkVideo = { ...video, currentTime: Math.max(0, video.currentTime - carried * video.playbackRate) };
+      if (video)
+        r.chunkVideo = { ...video, currentTime: Math.max(0, video.currentTime - carried * video.playbackRate) };
     });
   }
 

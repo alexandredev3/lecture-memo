@@ -61,7 +61,9 @@
 
   function pandaFrame() {
     const area = (f) => f.clientWidth * f.clientHeight;
-    return [...document.querySelectorAll('iframe[src*=".pandavideo.com"]')].sort((a, b) => area(b) - area(a))[0] ?? null;
+    return (
+      [...document.querySelectorAll('iframe[src*=".pandavideo.com"]')].sort((a, b) => area(b) - area(a))[0] ?? null
+    );
   }
 
   async function pandaTime() {

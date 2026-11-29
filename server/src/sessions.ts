@@ -54,11 +54,19 @@ function persist(session: Session): Promise<void> {
     await fs.writeFile(`${file}.tmp`, json);
     await fs.rename(`${file}.tmp`, file);
   });
-  writes.set(session.id, next.catch(() => {}));
+  writes.set(
+    session.id,
+    next.catch(() => {}),
+  );
   return next;
 }
 
-export async function createSession(input: { title: string; url: string; tabId: number | null; language: string }): Promise<Session> {
+export async function createSession(input: {
+  title: string;
+  url: string;
+  tabId: number | null;
+  language: string;
+}): Promise<Session> {
   const now = new Date().toISOString();
   const session: Session = {
     id: newId(),
@@ -93,7 +101,7 @@ export async function getSession(id: string): Promise<Session | null> {
 }
 
 export async function listSessions(): Promise<Session[]> {
-  let files: string[] = [];
+  let files: string[];
   try {
     files = await fs.readdir(sessionsDir());
   } catch {
@@ -101,9 +109,7 @@ export async function listSessions(): Promise<Session[]> {
   }
   const ids = files.filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -".json".length));
   const sessions = await Promise.all(ids.map(getSession));
-  return sessions
-    .filter((s): s is Session => s !== null)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return sessions.filter((s): s is Session => s !== null).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function addChunk(session: Session, chunk: Chunk): Promise<void> {
@@ -138,7 +144,11 @@ export function languageFor(session: Session): string {
 export function promptBefore(session: Session, index: number): string {
   const previous = session.chunks.filter((c) => c.index < index).at(-1);
   if (!previous) return "";
-  const words = previous.segments.map((s) => s.text).join("").trim().split(/\s+/);
+  const words = previous.segments
+    .map((s) => s.text)
+    .join("")
+    .trim()
+    .split(/\s+/);
   return words.slice(-40).join(" ");
 }
 

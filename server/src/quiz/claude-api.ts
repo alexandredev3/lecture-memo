@@ -27,19 +27,23 @@ export async function generateWithApi(system: string, user: string): Promise<Qui
     });
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) {
-      throw new Error("The Claude API rejected the credentials. Set ANTHROPIC_API_KEY or run `ant auth login`.");
+      throw new Error("The Claude API rejected the credentials. Set ANTHROPIC_API_KEY or run `ant auth login`.", {
+        cause: error,
+      });
     }
     if (error instanceof Anthropic.RateLimitError) {
-      throw new Error("Claude API rate limit reached. Try again in a minute.");
+      throw new Error("Claude API rate limit reached. Try again in a minute.", { cause: error });
     }
     if (error instanceof Anthropic.APIError) {
-      throw new Error(`Claude API error ${error.status}: ${error.message}`);
+      throw new Error(`Claude API error ${error.status}: ${error.message}`, { cause: error });
     }
     throw error;
   }
 
   if (response.stop_reason === "refusal") {
-    throw new Error(`Claude declined to write questions for this transcript (${response.stop_details?.category ?? "no category"}).`);
+    throw new Error(
+      `Claude declined to write questions for this transcript (${response.stop_details?.category ?? "no category"}).`,
+    );
   }
   if (response.stop_reason === "max_tokens") {
     throw new Error("Claude ran out of output tokens before finishing the questions.");

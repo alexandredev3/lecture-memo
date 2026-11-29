@@ -45,7 +45,17 @@ async function launch(): Promise<string> {
     throw new Error(`Whisper model not found at ${config.whisper.model}. Run scripts/setup.sh first.`);
   }
 
-  const args = ["-m", config.whisper.model, "--host", "127.0.0.1", "--port", String(config.whisper.port), "-l", "auto", "-sns"];
+  const args = [
+    "-m",
+    config.whisper.model,
+    "--host",
+    "127.0.0.1",
+    "--port",
+    String(config.whisper.port),
+    "-l",
+    "auto",
+    "-sns",
+  ];
   if (fs.existsSync(config.whisper.vadModel)) {
     args.push("--vad", "-vm", config.whisper.vadModel);
   }

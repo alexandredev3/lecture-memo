@@ -14,10 +14,16 @@
     </header>
 
     <section id="offline" class="card" hidden>
-      <p><strong>The companion server isn't running.</strong> It's the small program on this Mac that transcribes the audio.</p>
+      <p>
+        <strong>The companion server isn't running.</strong> It's the small program on this Mac that transcribes the
+        audio.
+      </p>
       <button id="start-server" class="primary wide">Start server</button>
       <div id="setup-hint" hidden>
-        <p class="hint">The extension can't launch the server yet. Run this once in a terminal, from the <code>lecture-memo</code> folder, then try again:</p>
+        <p class="hint">
+          The extension can't launch the server yet. Run this once in a terminal, from the
+          <code>lecture-memo</code> folder, then try again:
+        </p>
         <pre><code>./scripts/install-native-host.sh</code></pre>
         <p class="hint">Or start it by hand: <code>cd server &amp;&amp; npm start</code></p>
       </div>
@@ -37,7 +43,10 @@
         </select>
       </label>
       <button id="start" class="primary wide">Start listening to this tab</button>
-      <p class="hint muted">Play the lecture as usual. The audio is transcribed on your computer, and only the text is sent to Claude when you ask for questions.</p>
+      <p class="hint muted">
+        Play the lecture as usual. The audio is transcribed on your computer, and only the text is sent to Claude when
+        you ask for questions.
+      </p>
     </section>
 
     <section id="recording" class="card" hidden>
@@ -65,7 +74,9 @@
     </section>
 
     <footer id="server-footer" hidden>
-      <button id="stop-server" class="link" title="Frees the memory Whisper uses. Start it again from here next time.">Stop server</button>
+      <button id="stop-server" class="link" title="Frees the memory Whisper uses. Start it again from here next time.">
+        Stop server
+      </button>
     </footer>
   </body>
 </html>

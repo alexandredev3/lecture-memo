@@ -5,15 +5,21 @@ export const IdeaSchema = z.object({
   idea: z.string().describe("What the lecture teaches, in one sentence a student could read as a summary."),
   weight: z
     .enum(["core", "detail"])
-    .describe("core: the lecture builds on it, or a student should still know it in a month. detail: a supporting fact, an example or an aside."),
-  timestamp_seconds: z.number().describe("Seconds into the lecture where it is taught, taken from the nearest [mm:ss] marker."),
+    .describe(
+      "core: the lecture builds on it, or a student should still know it in a month. detail: a supporting fact, an example or an aside.",
+    ),
+  timestamp_seconds: z
+    .number()
+    .describe("Seconds into the lecture where it is taught, taken from the nearest [mm:ss] marker."),
 });
 
 export const WrongChoiceSchema = z.object({
   text: z.string(),
   why_wrong: z
     .string()
-    .describe("One sentence naming the mistake behind this choice and what the lecture says instead. Shown when the student picks it."),
+    .describe(
+      "One sentence naming the mistake behind this choice and what the lecture says instead. Shown when the student picks it.",
+    ),
 });
 
 export const QuestionSchema = z.object({
@@ -119,7 +125,9 @@ function cleanQuestion(q: QuestionContent, index: number, ideas: Idea[]): Questi
 }
 
 /** Repairs the small inconsistencies a schema can't express, so the UI can trust the quiz. */
-export function cleanQuiz(content: QuizContent): Pick<Quiz, "title" | "language" | "ideas" | "questions" | "key_points"> {
+export function cleanQuiz(
+  content: QuizContent,
+): Pick<Quiz, "title" | "language" | "ideas" | "questions" | "key_points"> {
   const ideas = cleanIdeas(content.ideas);
   const questions = content.questions
     .filter((q) => q.question.trim())
@@ -130,7 +138,12 @@ export function cleanQuiz(content: QuizContent): Pick<Quiz, "title" | "language"
   return {
     title: content.title,
     language: content.language,
-    ideas: questions.map((q) => ({ id: q.id, idea: q.question, weight: "core", timestamp_seconds: q.timestamp_seconds })),
+    ideas: questions.map((q) => ({
+      id: q.id,
+      idea: q.question,
+      weight: "core",
+      timestamp_seconds: q.timestamp_seconds,
+    })),
     questions: questions.map((q) => ({ ...q, idea_ids: [q.id] })),
     key_points: [],
   };
@@ -166,7 +179,12 @@ export function upgradeQuiz(quiz: Quiz | LegacyQuiz): Quiz {
   });
   return {
     ...quiz,
-    ideas: questions.map((q) => ({ id: q.id, idea: q.question, weight: "core", timestamp_seconds: q.timestamp_seconds })),
+    ideas: questions.map((q) => ({
+      id: q.id,
+      idea: q.question,
+      weight: "core",
+      timestamp_seconds: q.timestamp_seconds,
+    })),
     questions,
     answers: [],
   };
