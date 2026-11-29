@@ -1,0 +1,7 @@
+node_modules/
+server/models/*.bin
+server/models/*.part
+server/data/
+server/.env
+server/native-host
+.DS_Store

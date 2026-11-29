@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lecture Memo</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Lecture Memo</h1>
+      <span id="server-status" class="pill">Checking…</span>
+    </header>
+
+    <section id="offline" class="card" hidden>
+      <p><strong>The companion server isn't running.</strong> It's the small program on this Mac that transcribes the audio.</p>
+      <button id="start-server" class="primary wide">Start server</button>
+      <div id="setup-hint" hidden>
+        <p class="hint">The extension can't launch the server yet. Run this once in a terminal, from the <code>lecture-memo</code> folder, then try again:</p>
+        <pre><code>./scripts/install-native-host.sh</code></pre>
+        <p class="hint">Or start it by hand: <code>cd server &amp;&amp; npm start</code></p>
+      </div>
+    </section>
+
+    <section id="idle" class="card" hidden>
+      <label class="field">
+        <span>Lecture language</span>
+        <select id="language">
+          <option value="auto">Detect automatically</option>
+          <option value="en">English</option>
+          <option value="pt">Portuguese</option>
+          <option value="es">Spanish</option>
+          <option value="fr">French</option>
+          <option value="de">German</option>
+          <option value="it">Italian</option>
+        </select>
+      </label>
+      <button id="start" class="primary wide">Start listening to this tab</button>
+      <p class="hint muted">Play the lecture as usual. The audio is transcribed on your computer, and only the text is sent to Claude when you ask for questions.</p>
+    </section>
+
+    <section id="recording" class="card" hidden>
+      <div class="live"><span class="dot"></span>Listening · <span id="elapsed">0:00</span></div>
+      <p id="rec-title" class="rec-title"></p>
+      <p id="rec-progress" class="muted"></p>
+      <blockquote id="last-text" hidden></blockquote>
+      <p id="rec-error" class="error" hidden></p>
+      <div class="row">
+        <button id="stop" class="primary">Stop and quiz me</button>
+        <button id="quiz-so-far">Quiz me so far</button>
+      </div>
+    </section>
+
+    <p id="message" class="error" hidden></p>
+
+    <section id="reviews" hidden>
+      <h2>Due for review</h2>
+      <ul id="due-sessions" class="session-list"></ul>
+    </section>
+
+    <section id="history" hidden>
+      <h2>Recent lectures</h2>
+      <ul id="sessions" class="session-list"></ul>
+    </section>
+
+    <footer id="server-footer" hidden>
+      <button id="stop-server" class="link" title="Frees the memory Whisper uses. Start it again from here next time.">Stop server</button>
+    </footer>
+  </body>
+</html>

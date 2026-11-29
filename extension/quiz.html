@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lecture Memo quiz</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="quiz.css" />
+    <script type="module" src="quiz.js"></script>
+  </head>
+  <body>
+    <main>
+      <header class="page-head">
+        <p id="eyebrow" class="eyebrow">Lecture Memo</p>
+        <h1 id="title">Loading…</h1>
+        <p id="meta" class="muted"></p>
+        <div class="head-actions">
+          <a id="source" target="_blank" rel="noopener" hidden>Open the lecture</a>
+          <button id="regenerate" hidden>New set of questions</button>
+        </div>
+      </header>
+
+      <div id="stale" class="banner" hidden>
+        <span>These questions were written before the end of the transcript, so they don't cover all of it.</span>
+        <button id="stale-regenerate" class="primary">Write new questions</button>
+      </div>
+
+      <div id="due" class="banner" hidden>
+        <span id="due-text"></span>
+        <button id="due-review" class="primary">Review now</button>
+      </div>
+
+      <section id="status" class="card status" hidden></section>
+
+      <div id="progress" class="progress" hidden>
+        <div class="bar"><div id="bar-fill"></div></div>
+        <span id="progress-text"></span>
+      </div>
+
+      <ol id="questions"></ol>
+
+      <section id="summary" class="card" hidden></section>
+
+      <details id="transcript-box" hidden>
+        <summary id="transcript-summary">Transcript</summary>
+        <div id="transcript"></div>
+      </details>
+    </main>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
