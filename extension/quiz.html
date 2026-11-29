@@ -16,9 +16,15 @@
         <p id="meta" class="muted"></p>
         <div class="head-actions">
           <a id="source" target="_blank" rel="noopener" hidden>Open the lecture</a>
+          <button id="open-tab" class="link" hidden>Open in a tab</button>
           <button id="regenerate" hidden>New set of questions</button>
         </div>
       </header>
+
+      <div id="lecture-bar" class="banner" hidden>
+        <span id="lecture-bar-text">Paused while you answer.</span>
+        <button id="resume" class="primary">Resume the lecture</button>
+      </div>
 
       <div id="stale" class="banner" hidden>
         <span>These questions were written before the end of the transcript, so they don't cover all of it.</span>
@@ -35,11 +41,17 @@
       <div id="progress" class="progress" hidden>
         <div class="bar"><div id="bar-fill"></div></div>
         <span id="progress-text"></span>
+        <div id="steps" class="steps" hidden></div>
       </div>
 
       <ol id="questions"></ol>
 
       <section id="summary" class="card" hidden></section>
+
+      <nav id="pager" class="pager" hidden>
+        <button id="prev">← Previous</button>
+        <button id="next" class="primary">Next question →</button>
+      </nav>
 
       <details id="transcript-box" hidden>
         <summary id="transcript-summary">Transcript</summary>

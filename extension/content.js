@@ -1,4 +1,3 @@
-// Injected into the lecture tab (every frame we can reach) to read and set the video position.
 (() => {
   if (globalThis.__lectureMemoInjected) return;
   globalThis.__lectureMemoInjected = true;
@@ -10,17 +9,6 @@
     const area = (v) => v.clientWidth * v.clientHeight;
     // Prefer the one that is playing, then the biggest (ads and previews are small).
     return videos.sort((a, b) => Number(a.paused) - Number(b.paused) || area(b) - area(a))[0] ?? null;
-  }
-
-  function lectureKey(href) {
-    try {
-      const url = new URL(href);
-      if (url.hostname === "youtu.be") return `youtube:${url.pathname.slice(1)}`;
-      if (/(^|\.)youtube\.com$/.test(url.hostname)) return `youtube:${url.searchParams.get("v") ?? url.pathname}`;
-      return url.origin + url.pathname;
-    } catch {
-      return href;
-    }
   }
 
   // Panda Video plays in a cross-origin iframe the extension can't enter, but the player takes
@@ -104,6 +92,19 @@
     }
   }
 
+  function setPlaying(play) {
+    const video = pickVideo();
+    if (video) {
+      if (play) video.play().catch(() => {});
+      else video.pause();
+      return { ok: true, time: video.currentTime };
+    }
+    const frame = pandaFrame();
+    if (!frame) return null;
+    frame.contentWindow?.postMessage({ type: play ? "play" : "pause" }, new URL(frame.src).origin);
+    return { ok: true, time: panda.currentTime };
+  }
+
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type === "lecture-memo:get-time") {
       const video = pickVideo();
@@ -117,20 +118,26 @@
       return true;
     }
 
+    if (message?.type === "lecture-memo:get-url") {
+      sendResponse(location.href);
+      return false;
+    }
+
     if (message?.type === "lecture-memo:seek") {
       const top = window === window.top;
-      // The tab may have moved on to another video since the lecture was recorded. Only the top
-      // frame can tell: an embedded player's frame has the player's URL, not the lecture page's.
-      if (top && lectureKey(location.href) !== lectureKey(message.url)) {
-        sendResponse({ ok: false });
-        return false;
-      }
       // Only the top frame waits for a player and reports failure. Other frames answer only when they have one.
       if (!top && !pickVideo() && !pandaFrame()) return false;
       seekTo(Math.max(0, message.time), top ? (message.timeoutMs ?? 0) : 0).then((ok) => {
         if (ok || top) sendResponse({ ok });
       });
       return true;
+    }
+
+    if (message?.type === "lecture-memo:playback") {
+      // Frames without a player stay quiet so the frame that has one can answer.
+      const result = setPlaying(message.play === true);
+      if (result) sendResponse(result);
+      return false;
     }
 
     return false;

@@ -26,7 +26,7 @@ extension/            Chrome extension, plain JavaScript (ES modules), HTML and 
   pcm-worklet.js      AudioWorklet: downmixes to mono in 2048-sample blocks
   content.js          Injected into the lecture tab: reads and sets the video position
   popup.*             Toolbar popup: start/stop, server control, history, due reviews
-  quiz.*              Quiz and review page
+  quiz.*              Quiz and review page, in the lecture tab's side panel or a tab of its own
   config.js           SERVER_URL and helpers shared by the extension pages
 server/               Local companion server (Node, TypeScript, no framework)
   src/index.ts        HTTP server on 127.0.0.1:8787, routing, Origin/Host checks
@@ -70,7 +70,7 @@ Requirements: macOS (the setup scripts only support macOS for now), Chrome 116+,
 
 ## Development
 
-- **Extension:** edit files in `extension/`, then click reload on the extension's card in `chrome://extensions`. Reopen the popup or quiz page to pick up changes.
+- **Extension:** edit files in `extension/`, then click Reload extension at the bottom of the popup, or reload on the extension's card in `chrome://extensions`. Reopening the popup or a quiz page loads that page's new files without a reload, but the service worker, the offscreen document and the manifest stay on the loaded version until you reload. Test after a reload: a new popup on an old manifest once made Stop and quiz me do nothing, because `chrome.sidePanel` didn't exist yet.
 - **Server:** `cd server && npm start`, or use Stop server / Start server in the popup. When the popup starts it, output goes to `server/data/server.log`.
 - **Native host:** rerun `scripts/install-native-host.sh` after moving the folder or switching Node versions. `--uninstall` removes it.
 
@@ -124,6 +124,7 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs `npm run check`, so a commi
 - Plain JavaScript ES modules, no TypeScript, no dependencies. Shared helpers go in `config.js`.
 - `content.js` is a classic script wrapped in an IIFE with an injection guard. Don't add `import` or `export` to it.
 - Ask only for permissions the feature needs. Recording relies on `activeTab`. Host access to other sites is optional and requested only when Rewatch needs it.
+- Chrome opens a side panel only in response to a click. Call `chrome.sidePanel.open()` before the click handler awaits anything (see `openQuiz` in `popup.js`).
 - The server port appears in `extension/config.js`, `extension/manifest.json` (`host_permissions`) and `server/src/config.ts`. Change all three together.
 - Don't change the manifest `key`. It fixes the extension ID that the native messaging host allows.
 

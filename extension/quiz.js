@@ -1,20 +1,27 @@
-import { api, formatTime, isYouTube, postJson, toBackground } from "./config.js";
+import { api, formatTime, isYouTube, postJson, quizPath, toBackground } from "./config.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const sessionId = params.get("session");
 /** A review shows only the questions that are due today, and hides the choices until you've tried to recall. */
 const reviewMode = params.get("mode") === "review";
+const panelView = params.get("view") === "panel";
+const panelTab = panelView ? Number.parseInt(params.get("tab") ?? "", 10) : NaN;
+const waitForRecording = params.get("waitForRecording") === "1";
+const pauseOnOpen = params.get("pause") === "1";
+
+if (panelView) document.body.classList.add("panel");
 
 let session = null;
 /** The questions on the page: the whole quiz, or the ones due in a review. */
 let questions = [];
 let results = [];
-/** The review schedule as of the last saved answer. */
-let review = null;
 /** Answers are saved one after another, so the last reply has the schedule with all of them. */
 let saving = Promise.resolve();
 let toastTimer = null;
+const RESULTS = "results";
+let shown = 0;
+let lectureTab = null;
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -61,12 +68,12 @@ async function requestSiteAccess(url) {
 async function seek(time) {
   const { url } = session;
   try {
-    let reply = await toBackground({ type: "seek", tabId: session.tabId, url, time, reopen: false });
+    let reply = await toBackground({ type: "seek", tabId: lectureTab, url, time, reopen: false });
     if (reply?.ok) return;
     // The lecture tab is closed or was reloaded, which the extension can only fix with site access.
     await requestSiteAccess(url);
-    reply = await toBackground({ type: "seek", tabId: session.tabId, url, time });
-    if (reply?.tabId) session.tabId = reply.tabId;
+    reply = await toBackground({ type: "seek", tabId: lectureTab, url, time });
+    if (reply?.tabId) lectureTab = reply.tabId;
     if (!reply?.ok) toast(`Couldn't find the lecture tab. Jump to ${formatTime(time)} yourself.`);
     else if (reply.opened && !reply.seeked) toast(`Opened the lecture page. Jump to ${formatTime(time)}.`);
   } catch (error) {
@@ -150,14 +157,20 @@ function renderHeader() {
     `${session.summary.words.toLocaleString()} words`,
   ];
   // Older quizzes have one made-up idea per question, which isn't worth counting.
-  if (quiz && !quiz.key_points) parts.push(plural(quiz.ideas.length, "idea", "ideas"));
-  if (quiz) parts.push(`${quiz.questions.length} questions by ${quiz.model}`);
+  if (quiz && !quiz.key_points && !panelView) parts.push(plural(quiz.ideas.length, "idea", "ideas"));
+  if (quiz)
+    parts.push(
+      panelView
+        ? plural(quiz.questions.length, "question", "questions")
+        : `${quiz.questions.length} questions by ${quiz.model}`,
+    );
   $("meta").textContent = parts.join(" · ");
 
-  if (session.url) {
+  if (session.url && !panelView) {
     $("source").href = session.url;
     $("source").hidden = false;
   }
+  $("open-tab").hidden = !panelView;
   $("regenerate").hidden = !quiz || reviewMode;
   $("stale").hidden = !quiz || reviewMode || session.summary.words <= (quiz.transcriptWords ?? 0) + 60;
 
@@ -171,8 +184,8 @@ function renderDueBanner() {
     `${plural(due, "question", "questions")} from this lecture ${due === 1 ? "is" : "are"} due for review.`;
 }
 
-function reviewUrl() {
-  return `quiz.html?session=${encodeURIComponent(sessionId)}&mode=review`;
+function pageUrl(mode = null, { inPanel = panelView } = {}) {
+  return quizPath(sessionId, { mode, view: inPanel ? "panel" : null, tab: inPanel ? panelTab : null });
 }
 
 function renderTranscript() {
@@ -186,25 +199,70 @@ function saveAnswer(question, correct) {
   const body = { quiz: session.quiz.generatedAt, question_id: question.id, correct };
   saving = saving.then(async () => {
     try {
-      ({ review } = await postJson(`/sessions/${encodeURIComponent(sessionId)}/answers`, body));
+      const { review } = await postJson(`/sessions/${encodeURIComponent(sessionId)}/answers`, body);
       session.summary.review = review;
       session.quiz.answers.push({ question_id: question.id, correct, at: new Date().toISOString() });
       renderDueBanner();
     } catch (error) {
       toast(`Couldn't save your answer, so it won't count toward reviews. ${error.message}`);
     }
+    return session.summary.review;
   });
   return saving;
 }
 
-function record(index, correct) {
-  results[index] = correct;
+function renderProgress() {
   const answered = results.filter((r) => r !== null).length;
   const right = results.filter((r) => r === true).length;
-  $("bar-fill").style.width = `${(answered / results.length) * 100}%`;
-  $("progress-text").textContent = `${answered} of ${results.length} answered · ${right} right`;
+  const counts = `${answered} of ${results.length} answered${answered > 0 ? ` · ${right} right` : ""}`;
+  if (!panelView) {
+    $("bar-fill").style.width = `${(answered / results.length) * 100}%`;
+    $("progress-text").textContent = counts;
+    return;
+  }
+  const where = shown === RESULTS ? "Results" : `Question ${shown + 1} of ${questions.length}`;
+  $("progress-text").textContent = answered > 0 ? `${where} · ${answered} answered · ${right} right` : where;
+  [...$("steps").children].forEach((button, i) => {
+    button.classList.toggle("good", results[i] === true);
+    button.classList.toggle("bad", results[i] === false);
+    button.classList.toggle("current", i === shown);
+    if (i === shown) button.setAttribute("aria-current", "step");
+    else button.removeAttribute("aria-current");
+  });
+}
+
+function show(target) {
+  shown = target;
+  [...$("questions").children].forEach((item, i) => (item.hidden = i !== shown));
+  if (shown === RESULTS) renderResults();
+  $("summary").hidden = shown !== RESULTS;
+  $("prev").disabled = shown === 0;
+  $("next").hidden = shown === RESULTS;
+  $("next").textContent = shown === questions.length - 1 ? "See results →" : "Next question →";
+  renderProgress();
+  window.scrollTo({ top: 0 });
+}
+
+function showNext() {
+  if (shown !== RESULTS) show(shown === questions.length - 1 ? RESULTS : shown + 1);
+}
+
+function showPrevious() {
+  if (shown === RESULTS) show(questions.length - 1);
+  else if (shown > 0) show(shown - 1);
+}
+
+function record(index, correct) {
+  results[index] = correct;
+  renderProgress();
   const saved = saveAnswer(questions[index], correct);
-  if (answered === results.length) saved.then(renderSummary);
+  if (results.every((r) => r !== null)) saved.then(allAnswered);
+}
+
+function allAnswered(schedule) {
+  if (panelView && shown !== RESULTS) return;
+  renderSummary(schedule);
+  $("summary").hidden = false;
 }
 
 function multipleChoice(question, index) {
@@ -333,8 +391,8 @@ function shortAnswer(question, index) {
   return [input, reveal, feedback];
 }
 
-function nextReviewText() {
-  const next = review?.next;
+function nextReviewText(schedule) {
+  const next = schedule?.next;
   if (next) return `${plural(next.ideas, "idea comes", "ideas come")} back for review ${inDaysText(next.inDays)}.`;
   return "Nothing else is scheduled for review in this lecture.";
 }
@@ -343,25 +401,21 @@ function renderNothingDue() {
   $("questions").replaceChildren();
   $("progress").hidden = true;
   $("summary").hidden = true;
+  $("pager").hidden = true;
   setStatus(
     el(
       "div",
       {},
       el("p", {}, el("strong", {}, "Nothing to review in this lecture today.")),
-      el("p", { class: "muted" }, nextReviewText()),
-      el(
-        "p",
-        {},
-        el("a", { href: `quiz.html?session=${encodeURIComponent(sessionId)}` }, "Take the whole quiz instead"),
-      ),
+      el("p", { class: "muted" }, nextReviewText(session.summary.review)),
+      el("p", {}, el("a", { href: pageUrl() }, "Take the whole quiz instead")),
     ),
   );
 }
 
 function renderQuiz() {
   const quiz = session.quiz;
-  review = session.summary.review;
-  const due = new Set(review?.questionIds ?? []);
+  const due = new Set(session.summary.review?.questionIds ?? []);
   questions = reviewMode ? quiz.questions.filter((q) => due.has(q.id)) : quiz.questions;
   results = questions.map(() => null);
   renderHeader();
@@ -373,8 +427,6 @@ function renderQuiz() {
   setStatus(null);
   $("summary").hidden = true;
   $("progress").hidden = false;
-  $("bar-fill").style.width = "0";
-  $("progress-text").textContent = `0 of ${results.length} answered`;
 
   $("questions").replaceChildren(
     ...questions.map((question, index) =>
@@ -395,20 +447,75 @@ function renderQuiz() {
       ),
     ),
   );
+
+  if (!panelView) {
+    renderProgress();
+    return;
+  }
+  $("steps").replaceChildren(
+    ...questions.map((_, i) =>
+      el("button", {
+        class: "step",
+        title: `Question ${i + 1}`,
+        "aria-label": `Question ${i + 1}`,
+        onclick: () => show(i),
+      }),
+    ),
+  );
+  $("steps").hidden = false;
+  $("pager").hidden = false;
+  show(0);
 }
 
-function renderSummary() {
-  const quiz = session.quiz;
+function renderResults() {
+  if (results.every((r) => r !== null)) renderSummary(session.summary.review);
+  else renderUnfinished();
+}
+
+function renderSummary(schedule) {
   const right = results.filter(Boolean).length;
+  const rewatch = results.includes(false) ? "Rewatch the parts you missed. " : "";
+  const next = schedule
+    ? `${nextReviewText(schedule)} Lectures with questions due are listed at the top of the popup.`
+    : "";
+  const note = `${rewatch}${next}`.trim();
+  $("summary").replaceChildren(
+    el("h2", {}, `You got ${right} of ${results.length}.`),
+    note ? el("p", { class: "muted" }, note) : null,
+    ...summaryDetails(),
+  );
+}
+
+function renderUnfinished() {
+  const answered = results.filter((r) => r !== null).length;
+  const right = results.filter(Boolean).length;
+  const skipped = questions
+    .map((question, index) => ({ question, index }))
+    .filter(({ index }) => results[index] === null);
+  $("summary").replaceChildren(
+    el("h2", {}, `You've answered ${answered} of ${results.length}.`),
+    el("p", { class: "muted" }, answered > 0 ? `${right} right so far.` : "Try them whenever you're ready."),
+    el("h3", {}, "Not answered yet"),
+    el(
+      "ul",
+      { class: "timed" },
+      ...skipped.map(({ question, index }) =>
+        el(
+          "li",
+          {},
+          el("button", { class: "time", onclick: () => show(index) }, `Question ${index + 1}`),
+          el("span", {}, question.question),
+        ),
+      ),
+    ),
+    ...summaryDetails(),
+  );
+}
+
+function summaryDetails() {
+  const quiz = session.quiz;
   const missed = questions.filter((_, i) => results[i] === false);
-  const rewatch = missed.length > 0 ? "Rewatch the parts you missed. " : "";
-  // Without a saved answer there's no schedule to report.
-  const schedule = review ? `${nextReviewText()} Lectures with questions due are listed at the top of the popup.` : "";
-
-  const note = `${rewatch}${schedule}`.trim();
-
-  const children = [el("h2", {}, `You got ${right} of ${results.length}.`)];
-  if (note) children.push(el("p", { class: "muted" }, note));
+  const children = [];
   if (missed.length > 0) {
     children.push(
       el("h3", {}, "Worth rewatching"),
@@ -436,8 +543,7 @@ function renderSummary() {
       );
     }
   }
-  $("summary").replaceChildren(...children);
-  $("summary").hidden = false;
+  return children;
 }
 
 /** New questions replace the old ones and their answers, so the review schedule starts over. */
@@ -454,6 +560,7 @@ async function generate() {
   $("questions").replaceChildren();
   $("progress").hidden = true;
   $("summary").hidden = true;
+  $("pager").hidden = true;
   $("stale").hidden = true;
   $("regenerate").disabled = true;
   setStatus(
@@ -472,7 +579,7 @@ async function generate() {
   try {
     await postJson(`/sessions/${sessionId}/quiz`, {});
     // The lecture may still be recording: reload so the transcript reaches what the new questions cite.
-    session = await api(`/sessions/${encodeURIComponent(sessionId)}`);
+    session = await fetchSession();
     renderTranscript();
     renderQuiz();
   } catch (error) {
@@ -489,35 +596,126 @@ async function generate() {
   }
 }
 
+function fetchSession() {
+  return api(`/sessions/${encodeURIComponent(sessionId)}`);
+}
+
+const isRecording = (state) => state?.recording?.sessionId === sessionId;
+
+function listenThenAsk(onState) {
+  const listener = (changes, area) => {
+    if (area === "session" && changes.state) onState(changes.state.newValue);
+  };
+  chrome.storage.onChanged.addListener(listener);
+  toBackground({ type: "status" }).then(onState, () => onState(null));
+  return () => chrome.storage.onChanged.removeListener(listener);
+}
+
+function recordingDone() {
+  return new Promise((resolve) => {
+    const unlisten = listenThenAsk((state) => {
+      if (isRecording(state)) return;
+      unlisten();
+      resolve();
+    });
+  });
+}
+
+async function waitForLastChunk() {
+  setStatus(
+    el(
+      "div",
+      {},
+      el("p", {}, el("strong", {}, "Finishing the recording…")),
+      el("p", { class: "muted" }, "Transcribing the last chunk of audio. Claude writes your questions right after."),
+    ),
+    { busy: true },
+  );
+  await recordingDone();
+  setStatus(null);
+}
+
+async function pauseLecture() {
+  const reply = await toBackground({ type: "playback", tabId: lectureTab, url: session.url, play: false }).catch(
+    () => null,
+  );
+  if (!reply?.ok) return;
+  $("lecture-bar-text").textContent =
+    typeof reply.time === "number"
+      ? `Paused at ${formatTime(reply.time)} while you answer.`
+      : "Paused while you answer.";
+  $("lecture-bar").hidden = false;
+}
+
+async function refreshAfterRecording() {
+  try {
+    session = await fetchSession();
+  } catch {
+    return;
+  }
+  renderHeader();
+  renderTranscript();
+}
+
+async function resumeLecture() {
+  $("resume").disabled = true;
+  const reply = await toBackground({ type: "playback", tabId: lectureTab, url: session.url, play: true }).catch(
+    () => null,
+  );
+  $("resume").disabled = false;
+  if (!reply?.ok) {
+    toast("Couldn't reach the lecture's video. Press play on the page.");
+    return;
+  }
+  $("lecture-bar").hidden = true;
+  if (!panelView) toBackground({ type: "focus", tabId: lectureTab }).catch(() => {});
+}
+
 async function load() {
   if (!sessionId) {
     $("title").textContent = "No lecture selected";
     return;
   }
+  let recording;
   try {
-    session = await api(`/sessions/${encodeURIComponent(sessionId)}`);
+    session = await fetchSession();
+    lectureTab = Number.isInteger(panelTab) ? panelTab : session.tabId;
+    renderHeader();
+    recording = isRecording(await toBackground({ type: "status" }).catch(() => null));
+    if (waitForRecording && recording) {
+      await waitForLastChunk();
+      recording = false;
+      session = await fetchSession();
+    }
   } catch (error) {
     $("title").textContent = "Couldn't load this lecture";
     setStatus(el("p", { class: "error" }, `${error.message}. Is the companion server running?`));
     return;
   }
+  if (pauseOnOpen && recording) void pauseLecture();
+  if (recording) recordingDone().then(refreshAfterRecording);
   renderHeader();
   renderTranscript();
   if (session.quiz) renderQuiz();
   else if (!reviewMode) await generate();
   else {
-    setStatus(
-      el(
-        "p",
-        {},
-        "This lecture has no questions yet. ",
-        el("a", { href: `quiz.html?session=${encodeURIComponent(sessionId)}` }, "Write them now"),
-      ),
-    );
+    setStatus(el("p", {}, "This lecture has no questions yet. ", el("a", { href: pageUrl() }, "Write them now")));
   }
 }
 
 $("regenerate").addEventListener("click", regenerate);
 $("stale-regenerate").addEventListener("click", regenerate);
-$("due-review").addEventListener("click", () => location.assign(reviewUrl()));
+$("due-review").addEventListener("click", () => location.assign(pageUrl("review")));
+$("resume").addEventListener("click", resumeLecture);
+$("prev").addEventListener("click", showPrevious);
+$("next").addEventListener("click", showNext);
+$("open-tab").addEventListener("click", () =>
+  chrome.tabs.create({ url: chrome.runtime.getURL(pageUrl(reviewMode ? "review" : null, { inPanel: false })) }),
+);
+document.addEventListener("keydown", (event) => {
+  if ($("pager").hidden || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.target instanceof Element && event.target.closest("textarea, input, select")) return;
+  if (event.key === "ArrowRight") showNext();
+  else if (event.key === "ArrowLeft") showPrevious();
+});
 load();
