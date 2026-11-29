@@ -12,7 +12,7 @@ These are the product decisions everything else follows from. Don't trade them a
 
 - **Local first.** Audio never leaves the computer. The server and `whisper-server` listen only on `127.0.0.1`. The only thing sent out is the transcript, with the page title and URL, once per quiz, to Claude.
 - **Cheap to run on every lecture of a course.** Transcription is local and free. Quizzes go through Claude Code with the user's subscription (`LLM_PROVIDER=claude-code`), so there's no API key or separate bill. Reviews reuse saved questions and cost nothing.
-- **Research-backed quiz design.** The quiz rules (ideas first, at least one question per core idea, at least 40% short answer, key-point grading, plausible distractors with a note on each mistake, immediate feedback, reviews at 1, 3, 7 and 21 days) come from the studies cited in the README's "Why" section. When you change one of these rules in code or in the prompt, update the README to match, and don't change one without a reason that holds up against those findings.
+- **Research-backed quiz design.** The quiz rules (ideas first, at least one question per core idea, at least 40% short answer, key-point grading, plausible distractors with a note on each mistake, immediate feedback, a graph for each idea about a function and none for the rest, reviews at 1, 3, 7 and 21 days) come from the studies cited in the README's "Why" section. When you change one of these rules in code or in the prompt, update the README to match, and don't change one without a reason that holds up against those findings.
 - **Site-agnostic.** Nothing is tied to one website. Anything that plays sound in a Chrome tab can be transcribed, and rewatch works on any page with a standard `<video>`. Site-specific code (YouTube links, Panda Video `postMessage`) is a fallback, never a requirement.
 - **No build step.** The extension is loaded unpacked straight from `extension/`. The server runs its `.ts` files directly with Node's type stripping.
 
@@ -27,6 +27,20 @@ extension/            Chrome extension, plain JavaScript (ES modules), HTML and 
   content.js          Injected into the lecture tab: reads and sets the video position
   popup.*             Toolbar popup: start/stop, server control, history, due reviews
   quiz.*              Quiz and review page, in the lecture tab's side panel or a tab of its own
+  math.js             Renders \(…\) and \[…\] formulas in quiz text as MathML with Temml
+  graph/              An idea's graph, drawn as SVG. figure.js (graphFigure) is what quiz.js imports
+    figure.js           Compiles the curves and adds the legend and caption
+    plot-area.js        Redraws the plot at the width it's shown at, and the hover and keyboard readout
+    plot.js             One drawing at a given width: axes, curves, marks, hover layer
+    axes.js             Grid, axes through the origin, tick numbers, axis titles
+    marks.js            Reference lines, marked points with their coordinates, curve names
+    labels.js           Places labels where they don't cover each other or the tick numbers
+    scale.js            Values to pixels, tick steps
+    format.js           Numbers and curve names as text
+    dom.js              Element helpers
+    latex-function.js   Compiles the LaTeX that curves are written in to a JavaScript function
+    latex-tokens.js     Splits that LaTeX into tokens
+  vendor/temml/       Temml (LaTeX to MathML) and its math fonts, copied unchanged
   config.js           SERVER_URL and helpers shared by the extension pages
 server/               Local companion server (Node, TypeScript, no framework)
   src/index.ts        HTTP server on 127.0.0.1:8787, routing, Origin/Host checks
@@ -68,6 +82,8 @@ Requirements: macOS (the setup scripts only support macOS for now), Chrome 116+,
 
 4. Optional: create `server/.env` for settings (see the README's Configuration table).
 
+5. In Claude Code, accept the prompt to install the vibestack plugin. `.claude/settings.json` lists it, from [alexandredev3/vibestack](https://github.com/alexandredev3/vibestack). To work on a local copy of vibestack instead, point the `vibestack-local` marketplace at it in `.claude/settings.local.json`, which git ignores.
+
 ## Development
 
 - **Extension:** edit files in `extension/`, then click Reload extension at the bottom of the popup, or reload on the extension's card in `chrome://extensions`. Reopening the popup or a quiz page loads that page's new files without a reload, but the service worker, the offscreen document and the manifest stay on the loaded version until you reload. Test after a reload: a new popup on an old manifest once made Stop and quiz me do nothing, because `chrome.sidePanel` didn't exist yet.
@@ -91,10 +107,11 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs lint-staged (`lint-staged.c
 
 ### Tooling notes
 
-- Prettier uses its defaults with `printWidth: 120` (`.prettierrc.json`). It formats JS, TS, JSON, HTML, CSS and Markdown. `.prettierignore` skips lockfiles, `server/models/` and `server/data/`. Use `// prettier-ignore` only where a layout carries meaning, like the flag/value pairs in `server/src/llm/claude-code.ts`.
+- Prettier uses its defaults with `printWidth: 120` (`.prettierrc.json`). It formats JS, TS, JSON, HTML, CSS and Markdown. `.prettierignore` skips lockfiles, `server/models/`, `server/data/` and `extension/vendor/`, and ESLint ignores the same folders. Use `// prettier-ignore` only where a layout carries meaning, like the flag/value pairs in `server/src/llm/claude-code.ts`.
 - ESLint uses the flat config in `eslint.config.js`: `@eslint/js` recommended everywhere, `typescript-eslint` recommended for `server/**/*.ts`, and per-file globals: browser and `chrome` for the extension, service worker for `background.js`, AudioWorklet for `pcm-worklet.js`, Node for the server. `content.js` is linted as a classic script because `chrome.scripting.executeScript` injects it as one.
 - There are two TypeScript versions on purpose. `server/` type checks with TypeScript 7. The root installs TypeScript 6.0 only because `typescript-eslint` doesn't support 7 yet and needs it to parse `.ts` files. Linting isn't type-aware, so type errors come from `npm run typecheck`, not ESLint.
 - lint-staged runs with `--concurrent false` so its globs run in order. They overlap, and in parallel two fixers could write the same file at once or the type check could read a file mid-rewrite. The type check is a function task so lint-staged doesn't append file names, which would make `tsc` ignore `tsconfig.json`.
+- A Claude Code `Stop` hook (`.claude/hooks/no-comments-check.sh`) greps the diff against `main`, untracked files included, for added comment lines in `.js`, `.ts`, `.css`, `.html` and `.sh` files. When it finds some it hasn't seen, it asks Claude to run `/vibestack:no-comments`. It stores what it has seen in `.git/no-comments-seen`, so comments the skill kept don't trigger it again. Delete that file to have it check everything again.
 - Pinned versions: Prettier 3.10.1, ESLint 10.16.0, Husky 9.1.7, lint-staged 17.6.2. Dev dependencies are pinned exactly (`--save-exact`).
 
 ## Rules
@@ -122,7 +139,10 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs lint-staged (`lint-staged.c
 
 ### Extension (JavaScript)
 
-- Plain JavaScript ES modules, no TypeScript, no dependencies. Shared helpers go in `config.js`.
+- Plain JavaScript ES modules, no TypeScript. The only dependency is Temml, copied unchanged into `extension/vendor/temml/`, whose README says where each file comes from and how to update them. Ask before adding another. Shared helpers go in `config.js`.
+- Quiz text that Claude wrote goes through `mathText` in `math.js`, never `innerHTML`. Temml builds the MathML as DOM nodes and refuses `\class`, `\style` and `\includegraphics` while `trust` is off. Keep it off.
+- `graph/latex-function.js` decides which curve formulas a graph can draw, and the prompt in `server/src/quiz/prompt.ts` lists the same LaTeX for Claude. Change both together, and the README's description of it. The parser refuses what it would have to guess at rather than draw a curve that differs from the formula in the legend.
+- The three graph colors in `theme.css` were checked as a set for colorblind readers against the card surface in both themes, which is why the server keeps at most three curves. Recheck them if you change them or the surface.
 - `content.js` is a classic script wrapped in an IIFE with an injection guard. Don't add `import` or `export` to it.
 - Ask only for permissions the feature needs. Recording relies on `activeTab`. Host access to other sites is optional and requested only when Rewatch needs it.
 - Chrome opens a side panel only in response to a click. Call `chrome.sidePanel.open()` before the click handler awaits anything (see `openQuiz` in `popup.js`).

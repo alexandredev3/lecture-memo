@@ -1,0 +1,25 @@
+{
+  "extraKnownMarketplaces": {
+    "vibestack-local": {
+      "source": {
+        "source": "github",
+        "repo": "alexandredev3/vibestack"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "vibestack@vibestack-local": true
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/no-comments-check.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

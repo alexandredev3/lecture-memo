@@ -5,3 +5,4 @@ server/data/
 server/.env
 server/native-host
 .DS_Store
+.claude/settings.local.json
