@@ -114,9 +114,11 @@ Rerun `scripts/install-native-host.sh` if you move this folder or switch Node ve
 1. Open the lecture and press play.
 2. Click the Lecture Memo icon. If the server is off, click Start server. It takes a few seconds to load Whisper.
 3. Click Start listening to this tab. The icon shows `REC`.
-4. When the lecture ends, click Stop and quiz me. A quiz tab opens and Claude writes the questions, which takes about a minute for an hour-long lecture.
+4. When the lecture ends, click Stop and quiz me. The quiz opens in Chrome's side panel, next to the lecture, and Claude writes the questions, which takes about a minute for an hour-long lecture.
 
 The quiz mixes short answer and multiple choice. How many questions you get depends on how much the lecture teaches: an hour-long introductory physics lecture got 19. Every answer links back to the moment in the video where the topic is taught, and Show transcript opens the minute of transcript around it. If the lecture tab was closed or reloaded, Rewatch reopens the page at that moment: YouTube links carry the time, and on other sites Chrome asks for access to the site so the extension can move the player. Quiz me so far works mid-lecture. Past lectures and their quizzes are listed in the popup and saved under `server/data/sessions/`.
+
+The side panel shows one question at a time. Previous and Next, the arrow keys or the bar of segments at the top move between them, so you can skip a question and come back to it. The results come after the last question. Rewatch plays the moment in the video next to the panel. Quiz me so far also pauses the video while you answer, and Resume the lecture plays it again. A quiz or review opened from the popup goes in the side panel when the current tab is that lecture. From any other tab it opens in a tab of its own, which lists every question on one page, as before. Open in a tab at the top of the panel does the same.
 
 When questions are due for review, the popup lists the lecture under Due for review. Click Review to answer just those questions. A day runs from 4am to 4am, as in most flashcard apps, so a quiz taken after midnight counts as that evening's and its review is ready the next morning. The popup is the only reminder, and it needs the server running.
 
@@ -134,7 +136,7 @@ flowchart TB
 
   subgraph chrome["Chrome"]
     popup["Popup<br/>popup.js"]
-    quiz["Quiz page<br/>quiz.js"]
+    quiz["Quiz page, in the side panel or a tab<br/>quiz.js"]
     sw["Service worker<br/>background.js"]
     off["Offscreen document<br/>offscreen.js, pcm-worklet.js"]
     cs["Content script in the lecture tab<br/>content.js"]
@@ -152,9 +154,9 @@ flowchart TB
   you --> popup
   you --> quiz
   popup -->|"start, stop, status"| sw
-  quiz -->|"rewatch"| sw
+  quiz -->|"rewatch, pause, resume"| sw
   sw <-->|"start, stop, progress"| off
-  sw <-->|"video time, seek"| cs
+  sw <-->|"video time, seek, pause, play"| cs
   popup -.->|"Start server"| host
   host -.->|"spawns"| server
   off ==>|"30 s WAV chunks"| server
@@ -232,12 +234,13 @@ sequenceDiagram
   participant C as Claude
 
   You->>P: Stop and quiz me
+  P->>Q: open quiz.html?session=id in the lecture tab's side panel
   P->>SW: stop
+  Q->>Q: wait for the recording to end
   SW->>O: stop
   O->>S: last partial chunk
   O-->>SW: done
   SW->>SW: close the offscreen document, clear the badge
-  P->>Q: open quiz.html?session=id
   Q->>S: GET /sessions/:id
   S-->>Q: session and transcript lines
   Q->>S: POST /sessions/:id/quiz
@@ -248,6 +251,8 @@ sequenceDiagram
   S-->>Q: quiz
   Q->>You: questions, explanations and Rewatch links
 ```
+
+Chrome only opens a side panel in response to a click, so the popup opens it before it stops the recording, and the popup itself closes. The quiz page then waits until the service worker marks the recording as ended in `chrome.storage.session`, so the last chunk is in the transcript before Claude reads it. When you click Stop and quiz me from another tab, the popup waits for the stop and then opens the quiz in a tab of its own.
 
 The prompt has Claude list the lecture's ideas first, in order, each marked core or detail, and then write the questions from that list: at least one for every core idea, a second one from another angle for central ones, details when there's room, and a few questions that connect ideas. Claude decides how many, between 3 and 25. At least 40% are short answer, each with 2 to 4 key points to grade against, and every wrong choice in a multiple choice question carries a note on the mistake behind it. Everything is written in the lecture's language. The server refuses to ask before at least 80 words have been transcribed.
 
@@ -283,7 +288,9 @@ flowchart LR
 
 The extension loses access to a tab once it reloads or navigates, which is why a reloaded tab also leads to the access prompt. Chrome keeps asking until you allow the site, and after that Rewatch works there without a prompt. A reopened page gets up to 20 seconds to load its player.
 
-Seeking sets `currentTime` on the `<video>` element and presses play. For a Panda Video embed the content script sends seek commands with `postMessage` and repeats them until the player reports the new position, because a player that's still loading ignores them. The top frame also compares the tab's URL with the lecture's before seeking (the video ID on YouTube, the path elsewhere), so a tab that has moved on to another video isn't touched.
+In the side panel the lecture is already in front, next to the quiz, so the jump happens where you can see it.
+
+Seeking sets `currentTime` on the `<video>` element and presses play. For a Panda Video embed the content script sends seek commands with `postMessage` and repeats them until the player reports the new position, because a player that's still loading ignores them. Before seeking, the service worker asks the page's top frame for its URL and compares it with the lecture's (the video ID on YouTube, the path elsewhere), so a tab that has moved on to another video isn't touched. Pausing and resuming for Quiz me so far go through the same check and the same content script: `pause()` and `play()` on the `<video>`, or `pause` and `play` commands to a Panda Video embed.
 
 ### Starting the server from the popup
 
@@ -371,4 +378,4 @@ Put settings in `server/.env`, one `NAME=value` per line. A server started from 
 
 ## Development
 
-There's no build step. After you change a file in `extension/`, click the reload button on the extension's card in `chrome://extensions`. After you change the server, restart it with Stop server and Start server in the popup, or `npm start`. `cd server && npm run typecheck` checks the TypeScript.
+There's no build step. After you change a file in `extension/`, click Reload extension at the bottom of the popup, or the reload button on the extension's card in `chrome://extensions`. Reopening the popup or a quiz page loads that page's new files, but the service worker, the offscreen document and the manifest keep the version Chrome loaded until you reload, and a mix of old and new can fail without a word. Reloading closes the extension's pages (answers are saved as you go) and ends a recording, because the capture can't outlive it. The popup's button stops the recording first, so the last chunk still gets transcribed. After you change the server, restart it with Stop server and Start server in the popup, or `npm start`. `cd server && npm run typecheck` checks the TypeScript.

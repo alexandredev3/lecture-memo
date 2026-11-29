@@ -1,21 +1,45 @@
-import { SERVER_URL, api, formatTime, postJson, toBackground } from "./config.js";
+import { SERVER_URL, api, formatTime, lectureKey, postJson, quizPath, toBackground } from "./config.js";
 
 // Registered by scripts/install-native-host.sh; it launches the server in ../server.
 const NATIVE_HOST = "lecture_memo";
+// Enough to transcribe the last chunk or two.
+const STOP_BEFORE_RELOAD_MS = 8000;
 
 const $ = (id) => document.getElementById(id);
 let elapsedTimer = null;
 let state = null;
 let serverUp = false;
+let activeTab = null;
 
 function showMessage(text) {
   $("message").textContent = text;
   $("message").hidden = !text;
 }
 
-function openQuiz(sessionId, mode = null) {
-  const query = `session=${encodeURIComponent(sessionId)}${mode ? `&mode=${mode}` : ""}`;
-  chrome.tabs.create({ url: chrome.runtime.getURL(`quiz.html?${query}`) });
+/** Chrome only opens a side panel in response to a click, so call this before the click handler awaits anything. */
+function openQuiz(sessionId, { panelTab = null, ...options } = {}) {
+  const openTab = () =>
+    chrome.tabs.create({ url: chrome.runtime.getURL(quizPath(sessionId, options)) }).then(() => false);
+  // chrome.sidePanel is missing while Chrome still runs a manifest from before the sidePanel
+  // permission (edited, not reloaded). Calling it then threw, and Stop never sent the stop.
+  if (panelTab === null || !chrome.sidePanel) return openTab();
+  const path = quizPath(sessionId, { ...options, view: "panel", tab: panelTab });
+  // Not awaited: an await here would end the click before open() runs. Chrome applies the two in order.
+  chrome.sidePanel.setOptions({ tabId: panelTab, path, enabled: true }).catch(() => {});
+  return chrome.sidePanel.open({ tabId: panelTab }).then(() => true, openTab);
+}
+
+function uncoverPanel(inPanel) {
+  if (inPanel) window.close();
+}
+
+function panelTabFor(session) {
+  if (!activeTab?.id || !session.url) return null;
+  return lectureKey(activeTab.url ?? "") === lectureKey(session.url) ? activeTab.id : null;
+}
+
+function recordingPanelTab(recording) {
+  return activeTab?.id === recording.tabId ? recording.tabId : null;
 }
 
 async function checkServer() {
@@ -33,7 +57,7 @@ function render() {
   $("offline").hidden = serverUp || Boolean(recording);
   $("idle").hidden = !serverUp || Boolean(recording);
   $("recording").hidden = !recording;
-  $("server-footer").hidden = !serverUp || Boolean(recording);
+  $("stop-server").hidden = !serverUp || Boolean(recording);
 
   clearInterval(elapsedTimer);
   if (!recording) return;
@@ -93,7 +117,7 @@ async function renderHistory() {
     ...due.map((s) => {
       const count = s.review.questionIds.length;
       return sessionRow(s, `${count} question${count === 1 ? "" : "s"} due · ${dateOf(s)}`, "Review", () =>
-        openQuiz(s.id, "review"),
+        openQuiz(s.id, { mode: "review", panelTab: panelTabFor(s) }).then(uncoverPanel),
       );
     }),
   );
@@ -106,7 +130,7 @@ async function renderHistory() {
         s,
         `${dateOf(s)} · ${formatTime(s.listenedSeconds)} · ${s.words.toLocaleString()} words`,
         s.hasQuiz ? "Quiz" : "Make quiz",
-        () => openQuiz(s.id),
+        () => openQuiz(s.id, { panelTab: panelTabFor(s) }).then(uncoverPanel),
       ),
     ),
   );
@@ -141,11 +165,15 @@ async function startListening() {
 }
 
 async function stopListening() {
+  const recording = state?.recording;
+  if (!recording) return;
+  const panelTab = recordingPanelTab(recording);
+  if (panelTab !== null) openQuiz(recording.sessionId, { panelTab, waitForRecording: true }).then(uncoverPanel);
   $("stop").disabled = true;
   $("stop").textContent = "Finishing the last chunk…";
   try {
     const { sessionId } = await toBackground({ type: "stop" });
-    if (sessionId) openQuiz(sessionId);
+    if (sessionId && panelTab === null) openQuiz(sessionId);
   } catch (error) {
     showMessage(error.message);
   } finally {
@@ -204,14 +232,39 @@ async function stopServer() {
   }
 }
 
+/**
+ * Pages like this one load the files on disk each time they open, but the service worker, the
+ * offscreen document and the manifest keep the version Chrome loaded. Reloading brings them in line.
+ * It also closes the extension's pages and ends any capture.
+ */
+async function reloadExtension() {
+  $("reload-extension").disabled = true;
+  $("reload-extension").textContent = "Reloading…";
+  if (state?.recording) {
+    // Stop first so the audio since the last chunk gets transcribed. A stuck stop may be the reason
+    // for reloading, though, so don't wait on it for long.
+    const timeout = new Promise((resolve) => setTimeout(resolve, STOP_BEFORE_RELOAD_MS));
+    await Promise.race([toBackground({ type: "stop" }).catch(() => {}), timeout]);
+  }
+  chrome.runtime.reload();
+}
+
+// A click handler that fails would otherwise do nothing you can see.
+const showFailure = (error) =>
+  showMessage(`Something went wrong: ${error?.message ?? error}. Reload extension below may fix it.`);
+window.addEventListener("error", (event) => showFailure(event.error ?? event.message));
+window.addEventListener("unhandledrejection", (event) => showFailure(event.reason));
+
 async function init() {
-  const [initialState, health, saved] = await Promise.all([
+  const [initialState, health, saved, [tab]] = await Promise.all([
     toBackground({ type: "status" }).catch(() => null),
     checkServer(),
     chrome.storage.local.get("language").catch(() => ({})),
+    chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []),
   ]);
   if (saved?.language) $("language").value = saved.language;
   state = initialState;
+  activeTab = tab ?? null;
   showServer(health);
 
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -222,11 +275,13 @@ async function init() {
 
   $("start-server").addEventListener("click", startServer);
   $("stop-server").addEventListener("click", stopServer);
+  $("reload-extension").addEventListener("click", reloadExtension);
   $("start").addEventListener("click", startListening);
   $("stop").addEventListener("click", stopListening);
-  $("quiz-so-far").addEventListener("click", async () => {
-    const current = await toBackground({ type: "status" });
-    if (current?.recording) openQuiz(current.recording.sessionId);
+  $("quiz-so-far").addEventListener("click", () => {
+    const recording = state?.recording;
+    if (!recording) return;
+    openQuiz(recording.sessionId, { panelTab: recordingPanelTab(recording), pause: true }).then(uncoverPanel);
   });
 }
 

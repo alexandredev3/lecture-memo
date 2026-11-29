@@ -180,16 +180,18 @@ blockquote {
   margin-top: 6px;
 }
 
-#server-footer {
+footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
   margin-top: 12px;
-  text-align: right;
   font-size: 12px;
 }
 
-#stop-server {
+footer button.link {
   color: var(--muted);
 }
 
-#stop-server:hover:not(:disabled) {
+footer button.link:hover:not(:disabled) {
   color: var(--text);
 }
