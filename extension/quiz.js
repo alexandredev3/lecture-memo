@@ -1,4 +1,6 @@
 import { api, formatTime, isYouTube, postJson, quizPath, toBackground } from "./config.js";
+import { graphFigure } from "./graph/figure.js";
+import { mathText } from "./math.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -265,11 +267,17 @@ function allAnswered(schedule) {
   $("summary").hidden = false;
 }
 
+function ideaGraphs(question) {
+  return session.quiz.ideas
+    .filter((idea) => idea.graph && question.idea_ids.includes(idea.id))
+    .map((idea) => graphFigure(idea.graph));
+}
+
 function multipleChoice(question, index) {
   const feedback = el("div", { class: "feedback", hidden: true });
   const options = shuffle([{ text: question.answer, why_wrong: "" }, ...question.wrong_choices]);
   const buttons = options.map((option) => {
-    const button = el("button", { class: "choice", onclick: () => answer(option) }, option.text);
+    const button = el("button", { class: "choice", onclick: () => answer(option) }, ...mathText(option.text));
     return { option, button };
   });
   const choices = el("div", { class: "choices" }, ...buttons.map((b) => b.button));
@@ -286,14 +294,15 @@ function multipleChoice(question, index) {
       !correct && picked.why_wrong
         ? [
             el("p", { class: "label" }, "Your choice"),
-            el("p", {}, picked.why_wrong),
+            el("p", {}, ...mathText(picked.why_wrong)),
             el("p", { class: "label" }, "The answer"),
           ]
         : [];
     feedback.replaceChildren(
       el("p", { class: `verdict ${correct ? "good" : "bad"}` }, correct ? "Correct." : "Not quite."),
       ...aboutPick,
-      el("p", {}, question.explanation),
+      el("p", {}, ...mathText(question.explanation)),
+      ...ideaGraphs(question),
       questionSource(question.timestamp_seconds),
     );
     feedback.hidden = false;
@@ -330,7 +339,7 @@ function multipleChoice(question, index) {
 function checklist(question, index) {
   const boxes = question.key_elements.map((point) => {
     const box = el("input", { type: "checkbox" });
-    return { box, item: el("label", { class: "check" }, box, el("span", {}, point)) };
+    return { box, item: el("label", { class: "check" }, box, el("span", {}, ...mathText(point))) };
   });
   const verdict = el("p", { class: "verdict", hidden: true });
   const done = el("button", { class: "primary", onclick: grade }, "Done");
@@ -378,10 +387,11 @@ function shortAnswer(question, index) {
     const hasChecklist = question.key_elements.length > 0;
     feedback.replaceChildren(
       el("p", { class: "label" }, "Model answer"),
-      el("p", {}, question.answer),
+      el("p", {}, ...mathText(question.answer)),
       ...(hasChecklist ? checklist(question, index) : []),
       el("p", { class: "label" }, "Why"),
-      el("p", {}, question.explanation),
+      el("p", {}, ...mathText(question.explanation)),
+      ...ideaGraphs(question),
       questionSource(question.timestamp_seconds),
       hasChecklist ? null : selfGrade(index),
     );
@@ -442,7 +452,7 @@ function renderQuiz() {
             `Question ${index + 1} · ${question.kind === "multiple_choice" ? "Multiple choice" : "Short answer"}`,
           ),
         ),
-        el("p", { class: "question-text" }, question.question),
+        el("p", { class: "question-text" }, ...mathText(question.question)),
         ...(question.kind === "multiple_choice" ? multipleChoice(question, index) : shortAnswer(question, index)),
       ),
     ),
@@ -504,7 +514,7 @@ function renderUnfinished() {
           "li",
           {},
           el("button", { class: "time", onclick: () => show(index) }, `Question ${index + 1}`),
-          el("span", {}, question.question),
+          el("span", {}, ...mathText(question.question)),
         ),
       ),
     ),
@@ -522,13 +532,16 @@ function summaryDetails() {
       el(
         "ul",
         { class: "timed" },
-        ...missed.map((q) => el("li", {}, timeButton(q.timestamp_seconds), el("span", {}, q.question))),
+        ...missed.map((q) => el("li", {}, timeButton(q.timestamp_seconds), el("span", {}, ...mathText(q.question)))),
       ),
     );
   }
   if (quiz.key_points) {
     if (quiz.key_points.length > 0) {
-      children.push(el("h3", {}, "Key points"), el("ul", {}, ...quiz.key_points.map((p) => el("li", {}, p))));
+      children.push(
+        el("h3", {}, "Key points"),
+        el("ul", {}, ...quiz.key_points.map((p) => el("li", {}, ...mathText(p)))),
+      );
     }
   } else {
     const core = quiz.ideas.filter((idea) => idea.weight === "core");
@@ -538,7 +551,19 @@ function summaryDetails() {
         el(
           "ul",
           { class: "timed" },
-          ...core.map((idea) => el("li", {}, timeButton(idea.timestamp_seconds), el("span", {}, idea.idea))),
+          ...core.map((idea) =>
+            el(
+              "li",
+              {},
+              timeButton(idea.timestamp_seconds),
+              el(
+                "div",
+                { class: "idea" },
+                el("span", {}, ...mathText(idea.idea)),
+                idea.graph ? graphFigure(idea.graph) : null,
+              ),
+            ),
+          ),
         ),
       );
     }

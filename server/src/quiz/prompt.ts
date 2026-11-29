@@ -29,7 +29,17 @@ Formats:
 - Short answer: one focused question with a model answer of 1-3 sentences, and key_elements: the 2-4 points a complete answer must contain, as short phrases the student can tick off against their own answer.
 - The explanation says why the answer is right, in terms of what the lecturer said, so a student who got it wrong learns from it.
 
-Write the ideas, questions, answers and explanations in the language the lecture is given in.`;
+Math: write every formula, equation and math symbol in LaTeX, in every field. Put it between \\( and \\) inside a sentence, or between \\[ and \\] for an equation on its own line, as in "The vertex of \\(f(x) = x^2 - 2x - 3\\) is at \\((1, -4)\\)." Don't use $ as a delimiter: it shows as a dollar sign. Everything else is plain text, without Markdown.
+
+Graphs: students learn more from words with a relevant picture than from words alone, so give an idea a graph whenever it's about a function or a relationship between quantities that a picture shows better than words: a line and its slope, a parabola with its vertex and roots, exponential growth or decay, a logarithm, a periodic function, two curves crossing. Every idea like that gets one. Any other idea gets null: a graph that only decorates distracts from the point.
+- Plot what the lecture taught, with the lecturer's functions and numbers. If the lecture describes a shape without giving a formula, use a simple formula with that shape and say in the caption that it's an example.
+- Choose ranges that show what the lecture talks about, such as the vertex, the roots, the intercepts, an asymptote or where two curves cross, with some room around it.
+- Mark those features as points and lines. The page adds their coordinates and equations, so a label only names the feature.
+- The caption says in one sentence what to notice.
+- The graph appears with the feedback after a question is answered, so every question still has to make sense without it.
+- Write each curve's formula as a function of the graph's variable, using only this LaTeX: numbers with a dot for decimals, the variable, e, \\pi, + and -, \\cdot or implied multiplication (2x, x(x-1)), powers with ^{…}, \\frac{…}{…}, \\sqrt{…}, \\sqrt[n]{…}, parentheses, |…| for absolute value, and \\sin, \\cos, \\tan, \\arcsin, \\arccos, \\arctan, \\ln, \\exp and \\log_{b}, always with the argument in parentheses: \\sin(2x), \\log_{10}(x). Write the base of every \\log. Languages that write sine as sen can use \\operatorname{sen}. The page can't draw anything else.
+
+Write the ideas, questions, answers, explanations and the graphs' labels and captions in the language the lecture is given in.`;
 
 export function formatTime(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));

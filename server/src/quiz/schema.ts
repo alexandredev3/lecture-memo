@@ -1,5 +1,52 @@
 import { z } from "zod";
 
+const AxisSchema = z.object({
+  label: z.string().describe('What the axis measures, in a word or two of plain text: "x", "y", "t (s)".'),
+  min: z.number(),
+  max: z.number(),
+});
+
+export const GraphSchema = z.object({
+  variable: z.string().describe('The letter the curves are functions of: "x", or "t" for time.'),
+  x_axis: AxisSchema,
+  y_axis: AxisSchema,
+  curves: z
+    .array(
+      z.object({
+        label: z.string().describe("The function's name in LaTeX, without delimiters: f(x), g(x), s(t)."),
+        latex: z
+          .string()
+          .describe(
+            "The right-hand side of the function in LaTeX, without delimiters or a left-hand side: x^2 - 2x - 3. Only the LaTeX the system prompt lists for curves.",
+          ),
+      }),
+    )
+    .describe("1 to 3 curves."),
+  points: z
+    .array(
+      z.object({
+        curve: z.number().describe("The curve the point is on: 1 for the first in curves, 2 for the second."),
+        x: z.number().describe("Where the point is along the horizontal axis. The page works out the rest."),
+        label: z
+          .string()
+          .describe('What the point is, in a few words: "vertex", "root". The page adds its coordinates.'),
+      }),
+    )
+    .describe("The points the lecture talks about, at most 6."),
+  lines: z
+    .array(
+      z.object({
+        direction: z.enum(["vertical", "horizontal"]),
+        at: z
+          .number()
+          .describe("Where the line crosses its axis: the x of a vertical line, the y of a horizontal one."),
+        label: z.string().describe('What the line is: "axis of symmetry", "asymptote". The page adds its equation.'),
+      }),
+    )
+    .describe("Asymptotes, axes of symmetry and other reference lines, at most 3."),
+  caption: z.string().describe("One sentence on what to notice in the graph."),
+});
+
 export const IdeaSchema = z.object({
   id: z.string().describe('A short id the questions refer to: "i1", "i2", … in lecture order.'),
   idea: z.string().describe("What the lecture teaches, in one sentence a student could read as a summary."),
@@ -11,6 +58,9 @@ export const IdeaSchema = z.object({
   timestamp_seconds: z
     .number()
     .describe("Seconds into the lecture where it is taught, taken from the nearest [mm:ss] marker."),
+  graph: GraphSchema.nullable().describe(
+    "A graph of the function or relationship the idea is about, or null when it isn't about one.",
+  ),
 });
 
 export const WrongChoiceSchema = z.object({
@@ -50,6 +100,7 @@ export const QuizSchema = z.object({
   questions: z.array(QuestionSchema),
 });
 
+export type Graph = z.infer<typeof GraphSchema>;
 export type Idea = z.infer<typeof IdeaSchema>;
 export type QuizContent = z.infer<typeof QuizSchema>;
 type QuestionContent = z.infer<typeof QuestionSchema>;
@@ -75,6 +126,57 @@ export type Quiz = Omit<QuizContent, "questions"> & {
 
 const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
 
+const CURVE_COLOR_COUNT = 3;
+const MAX_POINTS = 6;
+const MAX_LINES = 3;
+
+function rightHandSideWithoutDelimiters(latex: string): string {
+  const bare = latex
+    .trim()
+    .replace(/^(\$+|\\[([])/, "")
+    .replace(/(\$+|\\[)\]])$/, "");
+  return bare.slice(bare.lastIndexOf("=") + 1).trim();
+}
+
+const isGraphVariable = (variable: string) => /^[a-zA-Z]$/.test(variable) && variable !== "e";
+
+function cleanAxis(axis: Graph["x_axis"]): Graph["x_axis"] | null {
+  const min = Math.min(axis.min, axis.max);
+  const max = Math.max(axis.min, axis.max);
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max - min < 1e-9) return null;
+  return { label: axis.label.trim(), min, max };
+}
+
+function cleanGraph(graph: Graph | null): Graph | null {
+  if (!graph) return null;
+  const x = cleanAxis(graph.x_axis);
+  const y = cleanAxis(graph.y_axis);
+  const curves = graph.curves
+    .map((curve) => ({ label: curve.label.trim(), latex: rightHandSideWithoutDelimiters(curve.latex) }))
+    .filter((curve) => curve.latex)
+    .slice(0, CURVE_COLOR_COUNT);
+  if (!x || !y || curves.length === 0) return null;
+
+  const variable = graph.variable.trim();
+  const within = (value: number, axis: Graph["x_axis"]) =>
+    Number.isFinite(value) && value >= axis.min && value <= axis.max;
+  return {
+    variable: isGraphVariable(variable) ? variable : "x",
+    x_axis: x,
+    y_axis: y,
+    curves,
+    points: graph.points
+      .map((point) => ({ ...point, curve: Math.round(point.curve), label: point.label.trim() }))
+      .filter((point) => point.curve >= 1 && point.curve <= curves.length && within(point.x, x))
+      .slice(0, MAX_POINTS),
+    lines: graph.lines
+      .map((line) => ({ ...line, label: line.label.trim() }))
+      .filter((line) => within(line.at, line.direction === "vertical" ? x : y))
+      .slice(0, MAX_LINES),
+    caption: graph.caption.trim(),
+  };
+}
+
 function cleanIdeas(ideas: Idea[]): Idea[] {
   const seen = new Set<string>();
   const result: Idea[] = [];
@@ -83,7 +185,13 @@ function cleanIdeas(ideas: Idea[]): Idea[] {
     const text = idea.idea.trim();
     if (!id || !text || seen.has(id)) continue;
     seen.add(id);
-    result.push({ ...idea, id, idea: text, timestamp_seconds: Math.max(0, idea.timestamp_seconds) });
+    result.push({
+      ...idea,
+      id,
+      idea: text,
+      timestamp_seconds: Math.max(0, idea.timestamp_seconds),
+      graph: cleanGraph(idea.graph),
+    });
   }
   return result;
 }
@@ -143,6 +251,7 @@ export function cleanQuiz(
       idea: q.question,
       weight: "core",
       timestamp_seconds: q.timestamp_seconds,
+      graph: null,
     })),
     questions: questions.map((q) => ({ ...q, idea_ids: [q.id] })),
     key_points: [],
@@ -160,9 +269,12 @@ type LegacyQuestion = {
 
 type LegacyQuiz = Omit<Quiz, "ideas" | "questions" | "answers"> & { key_points: string[]; questions: LegacyQuestion[] };
 
-/** Brings a quiz saved before ideas and reviews up to date. Each question becomes its own idea. */
-export function upgradeQuiz(quiz: Quiz | LegacyQuiz): Quiz {
-  if ("ideas" in quiz) return quiz;
+type SavedIdea = Omit<Idea, "graph"> & { graph?: Graph | null };
+
+type SavedQuiz = Omit<Quiz, "ideas"> & { ideas: SavedIdea[] };
+
+export function upgradeQuiz(quiz: SavedQuiz | LegacyQuiz): Quiz {
+  if ("ideas" in quiz) return { ...quiz, ideas: quiz.ideas.map((idea) => ({ ...idea, graph: idea.graph ?? null })) };
   const questions: Question[] = quiz.questions.map((q, index) => {
     const id = `q${index + 1}`;
     return {
@@ -184,6 +296,7 @@ export function upgradeQuiz(quiz: Quiz | LegacyQuiz): Quiz {
       idea: q.question,
       weight: "core",
       timestamp_seconds: q.timestamp_seconds,
+      graph: null,
     })),
     questions,
     answers: [],
