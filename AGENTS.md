@@ -82,7 +82,7 @@ Requirements: macOS (the setup scripts only support macOS for now), Chrome 116+,
 
 4. Optional: create `server/.env` for settings (see the README's Configuration table).
 
-5. In Claude Code, accept the prompt to install the vibestack plugin. `.claude/settings.json` lists it, from [alexandredev3/vibestack](https://github.com/alexandredev3/vibestack). To work on a local copy of vibestack instead, point the `vibestack-local` marketplace at it in `.claude/settings.local.json`, which git ignores.
+5. In Claude Code, accept the prompt to install the vibestack plugin. `.claude/settings.json` lists it, from [alexandredev3/vibestack](https://github.com/alexandredev3/vibestack). To work on a local copy of vibestack instead, point the `vibestack` marketplace at it in `.claude/settings.local.json`, which git ignores.
 
 ## Development
 

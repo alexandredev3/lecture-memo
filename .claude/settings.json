@@ -1,6 +1,6 @@
 {
   "extraKnownMarketplaces": {
-    "vibestack-local": {
+    "vibestack": {
       "source": {
         "source": "github",
         "repo": "alexandredev3/vibestack"
@@ -8,7 +8,7 @@
     }
   },
   "enabledPlugins": {
-    "vibestack@vibestack-local": true
+    "vibestack@vibestack": true
   },
   "hooks": {
     "Stop": [
