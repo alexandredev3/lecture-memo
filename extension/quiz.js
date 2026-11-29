@@ -197,13 +197,13 @@ function renderTranscript() {
   $("transcript-box").hidden = lines.length === 0;
 }
 
-function saveAnswer(question, correct) {
-  const body = { quiz: session.quiz.generatedAt, question_id: question.id, correct };
+function saveAnswer(question, answer) {
+  const body = { quiz: session.quiz.generatedAt, question_id: question.id, ...answer };
   saving = saving.then(async () => {
     try {
       const { review } = await postJson(`/sessions/${encodeURIComponent(sessionId)}/answers`, body);
       session.summary.review = review;
-      session.quiz.answers.push({ question_id: question.id, correct, at: new Date().toISOString() });
+      session.quiz.answers.push({ question_id: question.id, at: new Date().toISOString(), ...answer });
       renderDueBanner();
     } catch (error) {
       toast(`Couldn't save your answer, so it won't count toward reviews. ${error.message}`);
@@ -254,10 +254,10 @@ function showPrevious() {
   else if (shown > 0) show(shown - 1);
 }
 
-function record(index, correct) {
-  results[index] = correct;
+function record(index, answer) {
+  results[index] = answer.correct;
   renderProgress();
-  const saved = saveAnswer(questions[index], correct);
+  const saved = saveAnswer(questions[index], answer);
   if (results.every((r) => r !== null)) saved.then(allAnswered);
 }
 
@@ -306,7 +306,7 @@ function multipleChoice(question, index) {
       questionSource(question.timestamp_seconds),
     );
     feedback.hidden = false;
-    record(index, correct);
+    record(index, { correct, response: picked.text });
   }
 
   if (!reviewMode) return [choices, feedback];
@@ -336,7 +336,7 @@ function multipleChoice(question, index) {
  * The model answer's key points as a checklist. Students judge a whole answer too kindly; ticking
  * each point they covered is more honest, and it only counts as right if they covered them all.
  */
-function checklist(question, index) {
+function checklist(question, index, readWrittenAnswer) {
   const boxes = question.key_elements.map((point) => {
     const box = el("input", { type: "checkbox" });
     return { box, item: el("label", { class: "check" }, box, el("span", {}, ...mathText(point))) };
@@ -352,7 +352,8 @@ function checklist(question, index) {
     verdict.className = `verdict ${correct ? "good" : "bad"}`;
     verdict.textContent = correct ? "You covered every point." : `You covered ${covered} of ${boxes.length} points.`;
     verdict.hidden = false;
-    record(index, correct);
+    const ticked = question.key_elements.filter((_, i) => boxes[i].box.checked);
+    record(index, { correct, response: readWrittenAnswer(), covered_key_elements: ticked });
   }
 
   return [
@@ -364,14 +365,14 @@ function checklist(question, index) {
 }
 
 /** For questions without key points, written before the checklist existed. */
-function selfGrade(index) {
+function selfGrade(index, readWrittenAnswer) {
   const gotIt = el("button", { onclick: () => grade(true) }, "I got it");
   const missed = el("button", { onclick: () => grade(false) }, "I missed it");
   function grade(correct) {
     gotIt.disabled = true;
     missed.disabled = true;
     (correct ? gotIt : missed).classList.add(correct ? "picked-good" : "picked-bad");
-    record(index, correct);
+    record(index, { correct, response: readWrittenAnswer() });
   }
   return el("div", { class: "grade" }, el("span", { class: "muted" }, "How did you do?"), gotIt, missed);
 }
@@ -380,6 +381,7 @@ function shortAnswer(question, index) {
   const input = el("textarea", { rows: "3", placeholder: "Answer in your own words first, then check." });
   const feedback = el("div", { class: "feedback", hidden: true });
   const reveal = el("button", { class: "primary", onclick: show }, "Show answer");
+  const readWrittenAnswer = () => input.value.trim();
 
   function show() {
     reveal.hidden = true;
@@ -387,12 +389,12 @@ function shortAnswer(question, index) {
     feedback.replaceChildren(
       el("p", { class: "label" }, "Model answer"),
       el("p", {}, ...mathText(question.answer)),
-      ...(hasChecklist ? checklist(question, index) : []),
+      ...(hasChecklist ? checklist(question, index, readWrittenAnswer) : []),
       el("p", { class: "label" }, "Why"),
       el("p", {}, ...mathText(question.explanation)),
       ...ideaGraphs(question),
       questionSource(question.timestamp_seconds),
-      hasChecklist ? null : selfGrade(index),
+      hasChecklist ? null : selfGrade(index, readWrittenAnswer),
     );
     feedback.hidden = false;
   }

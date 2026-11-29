@@ -1,4 +1,4 @@
-import { SERVER_URL, api, formatTime, postJson, quizPath, toBackground } from "./config.js";
+import { SERVER_URL, api, formatTime, pagePath, postJson, toBackground } from "./config.js";
 
 // Registered by scripts/install-native-host.sh; it launches the server in ../server.
 const NATIVE_HOST = "lecture_memo";
@@ -17,16 +17,19 @@ function showMessage(text) {
 }
 
 /** Chrome only opens a side panel in response to a click, so call this before the click handler awaits anything. */
-function openQuiz(sessionId, { panelTab = null, ...options } = {}) {
-  const openTab = () =>
-    chrome.tabs.create({ url: chrome.runtime.getURL(quizPath(sessionId, options)) }).then(() => false);
+function openPage(page, { panelTab = null, ...options } = {}) {
+  const openTab = () => chrome.tabs.create({ url: chrome.runtime.getURL(pagePath(page, options)) }).then(() => false);
   // chrome.sidePanel is missing while Chrome still runs a manifest from before the sidePanel
   // permission (edited, not reloaded). Calling it then threw, and Stop never sent the stop.
   if (panelTab === null || !chrome.sidePanel) return openTab();
-  const path = quizPath(sessionId, { ...options, view: "panel", tab: panelTab });
+  const path = pagePath(page, { ...options, view: "panel", tab: panelTab });
   // Not awaited: an await here would end the click before open() runs. Chrome applies the two in order.
   chrome.sidePanel.setOptions({ tabId: panelTab, path, enabled: true }).catch(() => {});
   return chrome.sidePanel.open({ tabId: panelTab }).then(() => true, openTab);
+}
+
+function openQuiz(sessionId, options = {}) {
+  return openPage("quiz.html", { session: sessionId, ...options });
 }
 
 function uncoverPanel(inPanel) {
@@ -197,6 +200,11 @@ function showServer(health) {
   pill.textContent = health ? (health.whisper ? "Server ready" : "Whisper starting…") : "Server offline";
   pill.className = `pill ${health ? "ok" : "down"}`;
   pill.title = health ? `Questions by ${health.model} via ${health.providerLabel ?? health.provider}` : "";
+  const database = health?.database;
+  $("database").hidden = !database;
+  $("database").textContent = database && !database.isDefault ? `Database: ${database.name}` : "Database";
+  $("database").title = database ? `Lectures and answers are saved in ${database.path}` : "";
+  if (database?.warning) showMessage(database.warning);
   render();
   if (health) renderHistory();
   else {
@@ -285,6 +293,9 @@ async function init() {
   $("start-server").addEventListener("click", startServer);
   $("stop-server").addEventListener("click", stopServer);
   $("reload-extension").addEventListener("click", reloadExtension);
+  $("database").addEventListener("click", () =>
+    openPage("database.html", { panelTab: activeTab?.id ?? null }).then(uncoverPanel),
+  );
   $("start").addEventListener("click", startListening);
   $("stop").addEventListener("click", stopListening);
   $("quiz-so-far").addEventListener("click", () => {

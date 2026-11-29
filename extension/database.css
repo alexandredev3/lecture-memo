@@ -1,0 +1,166 @@
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 32px 16px 64px;
+  display: grid;
+  gap: 14px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.page-head p {
+  margin: 0 0 8px;
+}
+
+.card {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+}
+
+.card p {
+  margin: 0 0 10px;
+}
+
+.card p:last-child {
+  margin-bottom: 0;
+}
+
+.banner {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.pill {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.path,
+.file-path {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.path {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.actions,
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.actions {
+  margin-bottom: 10px;
+}
+
+#choose {
+  margin-bottom: 12px;
+}
+
+#path-form {
+  margin-bottom: 10px;
+}
+
+#path-form label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  font: 13px var(--mono);
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.file-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.file-list li:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.file-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel main {
+  padding: 12px 14px 24px;
+  gap: 10px;
+}
+
+.panel .eyebrow {
+  display: none;
+}
+
+.panel h1 {
+  font-size: 16px;
+  margin-bottom: 2px;
+}
+
+.panel .page-head p {
+  font-size: 13px;
+}
+
+.panel .card {
+  padding: 12px 14px;
+}
