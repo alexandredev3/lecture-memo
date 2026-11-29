@@ -1,4 +1,4 @@
-import { SERVER_URL, api, formatTime, lectureKey, postJson, quizPath, toBackground } from "./config.js";
+import { SERVER_URL, api, formatTime, postJson, quizPath, toBackground } from "./config.js";
 
 // Registered by scripts/install-native-host.sh; it launches the server in ../server.
 const NATIVE_HOST = "lecture_memo";
@@ -33,9 +33,18 @@ function uncoverPanel(inPanel) {
   if (inPanel) window.close();
 }
 
+function hostname(href) {
+  try {
+    return new URL(href).hostname;
+  } catch {
+    return null;
+  }
+}
+
 function panelTabFor(session) {
-  if (!activeTab?.id || !session.url) return null;
-  return lectureKey(activeTab.url ?? "") === lectureKey(session.url) ? activeTab.id : null;
+  if (!activeTab?.id) return null;
+  const site = hostname(session.url);
+  return site && site === hostname(activeTab.url ?? "") ? activeTab.id : null;
 }
 
 function recordingPanelTab(recording) {
