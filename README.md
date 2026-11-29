@@ -10,17 +10,21 @@ The way it writes and shows the questions is based on published research about l
 
 Watching a lecture feels like learning while it plays, and a week later most of it is gone. Testing yourself is one of the best-supported ways to keep what you studied. A large review of study techniques rated practice testing as one of only two with high utility ([Dunlosky et al., 2013](https://www.psychologicalscience.org/journals/pspi/1529100612453266/)). A meta-analysis of 222 classroom studies found a medium-sized benefit from quizzing (g ≈ 0.50), and whether students got feedback was one of the factors that changed its size ([Yang et al., 2021](https://www.pubmed.gov/33683913/)). Most lecture videos don't come with questions, though, and writing your own takes about as long as the lecture did.
 
-Lecture Memo writes them for you. You press play and watch as usual. When the lecture ends you get a quiz that follows it in order. Several parts of the quiz follow specific findings:
+Lecture Memo writes them for you. You press play and watch as usual. When the lecture ends you get a quiz that follows it in order, and over the following weeks its questions come back in short reviews. Several parts of the quiz follow specific findings:
 
+- Claude first lists the ideas the lecture teaches, then writes at least one question for every core idea. The number of questions follows how much the lecture teaches, not how long it runs. A quiz mostly helps with what it tests: in a meta-analysis of transfer, the benefit reached untested material least of all ([Pan & Rickard, 2018](https://sc-pan.github.io/pdf/PR_2018.pdf)), so an idea without a question gets little from the quiz.
+- At least 40% of the questions are short answer. Answering from memory helps more than picking from options ([Rowland, 2014](https://pubmed.ncbi.nlm.nih.gov/25150680/)), and in a university course, short-answer questions at the end of each lecture still helped 23 weeks later while multiple choice didn't ([Greving & Richter, 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6288371/)). The benefit depends on actually recalling the answer, so the questions aim to be answerable by a student who followed along, with no trick questions.
+- You grade a short answer by ticking the key points it covered, and it only counts as right if it covered them all. Students judge their own answers too kindly, and checking them point by point against a list of the answer's parts reduces that ([Dunlosky et al., 2011](https://www.bohrium.com/paper-details/improving-college-students-evaluation-of-text-learning-using-idea-unit-standards/811757475983261697-5727)).
 - Each answer comes with an explanation in the lecturer's own terms. Explanations helped as much as showing only the correct answer on repeated questions, and more on new questions that needed inference ([Butler, Godbole & Marsh, 2013](https://scholars.duke.edu/publication/746629)).
-- Questions mix definitions and key facts with why, how and apply questions. Quizzes made only of fact questions didn't improve scores on higher-order questions. Higher-order and mixed quizzes did, and mixed quizzes did best overall ([Agarwal, 2019](https://www.learningscientists.org/blog/2019/6/27-1)).
-- The wrong choices in multiple-choice questions are meant to be plausible: typical misconceptions and near-misses. Multiple choice works as recall practice when the wrong choices are tempting enough to compete with the right one ([Little et al., 2012](https://www.psychologicalscience.org/journals/psychological-science/0956797612443370/)). The choices are about as long as each other and never "all of the above" or "none of the above", following the item-writing guidelines reviewed by [Haladyna et al. (2002)](https://experts.umn.edu/en/publications/a-review-of-multiple-choice-item-writing-guidelines-for-classroom/).
-- The explanation appears as soon as you answer. Students sometimes learn the wrong choices on a multiple-choice test as facts and repeat them later ([Roediger & Marsh, 2005](https://profiles.wustl.edu/en/publications/the-positive-and-negative-consequences-of-multiple-choice-testing/)), and immediate feedback mostly cancels that out ([Butler & Roediger, 2008](https://pubmed.ncbi.nlm.nih.gov/18491500/)).
+- Questions mix definitions and key facts with why, how and apply questions. Quizzes made only of fact questions didn't improve scores on higher-order questions. Higher-order and mixed quizzes did, and mixed quizzes did best overall ([Agarwal, 2019](https://www.learningscientists.org/blog/2019/6/27-1)). Practice tests also carry over best to application and inference questions (Pan & Rickard, 2018), so an application question can describe a case the lecture didn't. The topics stay in lecture order, with a few questions that ask you to tell apart concepts taught at different points: mixing topics helps most when they're easy to confuse, and less with explanatory material ([Brunmair & Richter, 2019](https://pubmed.ncbi.nlm.nih.gov/31556629/)).
+- The wrong choices in multiple-choice questions are meant to be plausible: typical misconceptions and near-misses. Multiple choice works as recall practice when the wrong choices are tempting enough to compete with the right one ([Little et al., 2012](https://www.psychologicalscience.org/journals/psychological-science/0956797612443370/)). The choices are about as long as each other, never "all of the above" or "none of the above", and questions aren't phrased in the negative, following the item-writing guidelines reviewed by [Haladyna et al. (2002)](https://experts.umn.edu/en/publications/a-review-of-multiple-choice-item-writing-guidelines-for-classroom/). A question has three choices when there's no good fourth, since three work about as well as four or five ([Rodriguez, 2005](https://www.scilit.net/publications/7472f847c6d87e2d4bf7669f305be3c8)).
+- The explanation appears as soon as you answer. Students sometimes learn the wrong choices on a multiple-choice test as facts and repeat them later ([Roediger & Marsh, 2005](https://profiles.wustl.edu/en/publications/the-positive-and-negative-consequences-of-multiple-choice-testing/)), and immediate feedback mostly cancels that out ([Butler & Roediger, 2008](https://pubmed.ncbi.nlm.nih.gov/18491500/)). When you pick a wrong choice, you also see the mistake behind that choice. Confident wrong answers are the ones feedback corrects best ([Butterfield & Metcalfe, 2001](https://en.wikipedia.org/wiki/Hypercorrection_(psychology))).
+- The questions come back in reviews, one day after the quiz and then 3, 7 and 21 days apart while you keep getting them right. Spacing practice out is the other technique Dunlosky et al. rated high utility, and the number of quizzes was one of the factors that changed the effect in Yang et al. In a review, multiple-choice options stay hidden until you've tried to recall the answer, because the choices may look familiar by then. Recalling before seeing the options is the hybrid format in [Smith & Karpicke (2014)](https://learninglab.psych.purdue.edu/downloads/2014/2014_Smith_Karpicke_Memory.pdf).
 - You can also ask for a quiz partway through. Quizzes placed between parts of an online lecture cut mind-wandering by about half, although that study used a single lecture ([Szpunar et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3631699/)).
 
 These studies looked at quizzes written by researchers and teachers. Lecture Memo hasn't been studied itself, and its questions come from a language model, so a question or an explanation can be wrong.
 
-It's also meant to be cheap to run, since you'd use it on every lecture of a course. Paying a cloud service to transcribe all of them would add up, so Whisper runs on your own computer and transcription costs nothing. The questions come from Claude Code by default, signed in with your Claude subscription, so each quiz uses part of the plan you already pay for and there's no separate bill. If you'd rather pay per quiz, a Claude API key works too, at about $0.10 for an hour of lecture (see [Cost](#cost)).
+It's also meant to be cheap to run, since you'd use it on every lecture of a course. Paying a cloud service to transcribe all of them would add up, so Whisper runs on your own computer and transcription costs nothing. The questions come from Claude Code by default, signed in with your Claude subscription, so each quiz uses part of the plan you already pay for and there's no separate bill. If you'd rather pay per quiz, a Claude API key works too, at about $0.10 to $0.15 for an hour of lecture (see [Cost](#cost)). Reviews reuse the saved questions and cost nothing.
 
 Nothing in the extension is tied to one website either. Anything that plays sound in a Chrome tab can be transcribed, and the rewatch links work on any page with a standard HTML5 `<video>` element.
 
@@ -119,7 +123,9 @@ Rerun `scripts/install-native-host.sh` if you move this folder or switch Node ve
 3. Click Start listening to this tab. The icon shows `REC`.
 4. When the lecture ends, click Stop and quiz me. A quiz tab opens and Claude writes the questions, which takes about a minute for an hour-long lecture.
 
-The quiz mixes multiple choice and short answer, roughly one question per 5 minutes of lecture. Every answer links back to the moment in the video where the topic is taught, and Show transcript opens the minute of transcript around it. If the lecture tab was closed or reloaded, Rewatch reopens the page at that moment: YouTube links carry the time, and on other sites Chrome asks for access to the site so the extension can move the player. Quiz me so far works mid-lecture. Past lectures and their quizzes are listed in the popup and saved under `server/data/sessions/`.
+The quiz mixes short answer and multiple choice. How many questions you get depends on how much the lecture teaches: an hour-long introductory physics lecture got 19. Every answer links back to the moment in the video where the topic is taught, and Show transcript opens the minute of transcript around it. If the lecture tab was closed or reloaded, Rewatch reopens the page at that moment: YouTube links carry the time, and on other sites Chrome asks for access to the site so the extension can move the player. Quiz me so far works mid-lecture. Past lectures and their quizzes are listed in the popup and saved under `server/data/sessions/`.
+
+When questions are due for review, the popup lists the lecture under Due for review. Click Review to answer just those questions. A day runs from 4am to 4am, as in most flashcard apps, so a quiz taken after midnight counts as that evening's and its review is ready the next morning. The popup is the only reminder, and it needs the server running.
 
 Don't mute the video or the tab while listening, because the capture records what the tab plays. Turn down your Mac's volume instead.
 
@@ -254,11 +260,22 @@ sequenceDiagram
   Q->>You: questions, explanations and Rewatch links
 ```
 
-The prompt asks for about one question per 5 minutes of lecture, between 5 and 20, with roughly 70% multiple choice. The questions should test understanding over recall of a phrase, cover the topics in proportion to the time spent on each and in the order they come up, and be written in the lecture's language. The server refuses to ask before at least 80 words have been transcribed.
+The prompt has Claude list the lecture's ideas first, in order, each marked core or detail, and then write the questions from that list: at least one for every core idea, a second one from another angle for central ones, details when there's room, and a few questions that connect ideas. Claude decides how many, between 3 and 25. At least 40% are short answer, each with 2 to 4 key points to grade against, and every wrong choice in a multiple choice question carries a note on the mistake behind it. Everything is written in the lecture's language. The server refuses to ask before at least 80 words have been transcribed.
 
 With `LLM_PROVIDER=claude-code`, the server runs `claude -p` with everything a quiz doesn't need turned off: no tools, MCP servers, settings, plugins or slash commands, and no saved session. It runs in an empty working directory so no `CLAUDE.md` gets into the prompt. Both providers use the same zod schema for the output.
 
-Before saving, the server fixes what a schema can't express. A multiple choice question whose answer doesn't match one of its choices becomes a short answer question. The quiz page shuffles the choices, and if the transcript has grown by more than 60 words since the quiz was written (after Quiz me so far, for example), it offers to write a new set.
+Before saving, the server fixes what a schema can't express. It drops wrong choices that are empty or repeat the answer, and a multiple choice question left with none becomes a short answer question. A question whose idea ids don't match any idea is tied to the idea taught just before it. The quiz page shuffles the choices, and if the transcript has grown by more than 60 words since the quiz was written (after Quiz me so far, for example), it offers to write a new set.
+
+### Reviews
+
+Every answer is saved in the lecture's session file, and the review schedule is worked out from those answers each time it's needed, one idea at a time:
+
+- A core idea comes back one day after you first answer it. Each day you get its questions right moves it to the next gap, 3, then 7, then 21 days. After the 21-day review it's learned and stops coming back.
+- A miss, in the quiz or in a review, brings the idea back the next day.
+- A detail you got right is learned straight away, so reviews stay on the core ideas and what slipped.
+- A day only counts as right if every answer that day was, so retaking the quiz after reading the explanations doesn't count twice. Getting an idea right before it's due doesn't stretch the gap, but a miss still brings it back.
+
+A review asks one question per due idea, picking the question you answered longest ago when an idea has more than one, and one question can cover several ideas that are due. Writing a new set of questions replaces the old ones and their answers, so the quiz page asks before it starts the schedule over. In quizzes written before reviews existed, each question counts as its own core idea.
 
 ### Rewatching a moment
 
@@ -316,11 +333,12 @@ The server opens its port before it loads Whisper. The port works as a lock agai
 |---|---|---|
 | `GET /health` | popup, native host | Says whether Whisper is loaded and which Claude provider and model are configured. |
 | `POST /shutdown` | popup | Stops `whisper-server` and the server. Returns 409 while a quiz is being written. |
-| `GET /sessions` | popup | Lists past lectures, newest first. |
+| `GET /sessions` | popup | Lists past lectures, newest first, each with its review status: the questions due today and the next day more come due. |
 | `POST /sessions` | service worker | Creates a session from the tab's title, URL and the chosen language. |
-| `GET /sessions/:id` | quiz page | Returns the session with its transcript as timestamped lines. |
+| `GET /sessions/:id` | quiz page | Returns the session with its transcript as timestamped lines and its review status. |
 | `POST /sessions/:id/chunks` | offscreen document | Transcribes one WAV chunk. Query parameters: `index`, `captureTime`, `duration`, plus `videoTime` and `rate` when the video position is known. |
-| `POST /sessions/:id/quiz` | quiz page | Writes and saves a new quiz. The optional body `{"count": n}` asks for n questions, from 1 to 30. Requests that arrive while a quiz is being written get that same quiz. |
+| `POST /sessions/:id/quiz` | quiz page | Writes and saves a new quiz. Without a body, Claude picks the number of questions, between 3 and 25. The optional body `{"count": n}` asks for exactly n, from 1 to 30. Requests that arrive while a quiz is being written get that same quiz. |
+| `POST /sessions/:id/answers` | quiz page | Saves one answer, `{"quiz": generatedAt, "question_id": "q3", "correct": true}`, and returns the updated review status. Returns 409 if the quiz has been replaced since the page loaded it. |
 
 ## Privacy and security
 
@@ -328,7 +346,7 @@ The server opens its port before it loads Whisper. The port works as a lock agai
 - Claude receives the transcript along with the page's title and URL, once each time you ask for a quiz. That goes through your Claude Code login or your API key, depending on `LLM_PROVIDER`.
 - Any website you visit can send requests to `localhost`. The server rejects requests whose `Origin` isn't a `chrome-extension://` origin, and checks the `Host` header to block DNS rebinding. Command line tools such as `curl` send no `Origin` and still work. Other installed extensions are allowed too, since the check accepts any extension origin.
 - Recording uses the `activeTab` permission, which Chrome grants when you click the extension's icon. Access to a site's pages after that is optional, and the extension only asks for it when Rewatch needs to reopen a closed tab outside YouTube.
-- Transcripts and quizzes are plain JSON files in `server/data/sessions/`, which `.gitignore` keeps out of the repository. Delete a file to forget a lecture.
+- Transcripts, quizzes and your answers are plain JSON files in `server/data/sessions/`, which `.gitignore` keeps out of the repository. Delete a file to forget a lecture.
 
 ## Configuration
 
@@ -354,7 +372,8 @@ With `LLM_PROVIDER=api`, server-side refusal fallback is on: if Sonnet 5.5 decli
 ## Cost
 
 - Transcription is free. On an M5, each 30 s chunk takes about 1.3 s, so an hour of lecture is under 3 minutes of total compute.
-- Questions cost one Claude call per quiz. An hour of lecture is about 15K input tokens plus a few thousand output tokens. With Sonnet 5.5 on the API that's about $0.10 per quiz. Through Claude Code it comes out of your plan's usage instead.
+- Questions cost one Claude call per quiz. An hour of lecture is about 15K input tokens plus several thousand output tokens, about twice as many as before the quiz listed ideas and explained each wrong choice. With Sonnet 5.5 on the API that's about $0.10 to $0.15 per quiz. Through Claude Code it comes out of your plan's usage instead.
+- Reviews cost nothing: they reuse the questions already saved.
 
 ## Limits
 
