@@ -29,6 +29,25 @@ export function isYouTube(url) {
   return /(^|\.)youtube\.com$/.test(url.hostname) || url.hostname === "youtu.be";
 }
 
+export function quizPath(sessionId, options = {}) {
+  const query = new URLSearchParams({ session: sessionId });
+  for (const [name, value] of Object.entries(options)) {
+    if (value !== null && value !== undefined && value !== false) query.set(name, value === true ? "1" : String(value));
+  }
+  return `quiz.html?${query}`;
+}
+
+export function lectureKey(href) {
+  try {
+    const url = new URL(href);
+    if (url.hostname === "youtu.be") return `youtube:${url.pathname.slice(1)}`;
+    if (/(^|\.)youtube\.com$/.test(url.hostname)) return `youtube:${url.searchParams.get("v") ?? url.pathname}`;
+    return url.origin + url.pathname;
+  } catch {
+    return href;
+  }
+}
+
 /** Sends a message to the service worker and turns `{ error }` replies into exceptions. */
 export async function toBackground(message) {
   const reply = await chrome.runtime.sendMessage({ target: "background", ...message });

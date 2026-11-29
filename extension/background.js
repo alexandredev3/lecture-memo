@@ -1,5 +1,5 @@
 // Service worker: owns the recording state and the offscreen document that captures audio.
-import { isYouTube, postJson } from "./config.js";
+import { isYouTube, lectureKey, postJson } from "./config.js";
 
 const OFFSCREEN_URL = "offscreen.html";
 const IDLE = { recording: null, lastSessionId: null };
@@ -161,12 +161,21 @@ function tabLoaded(tabId) {
   });
 }
 
-/** Seeks in `tabId`, injecting the content script first if the page doesn't have it (needs site access). */
+async function focusTab(tabId) {
+  const tab = await chrome.tabs.update(tabId, { active: true });
+  await chrome.windows.update(tab.windowId, { focused: true });
+}
+
+async function injectIntoLecture(tabId, url) {
+  const ask = () => chrome.tabs.sendMessage(tabId, { type: "lecture-memo:get-url" }, { frameId: 0 }).catch(() => null);
+  let href = await ask();
+  if (typeof href !== "string" && (await injectContentScript(tabId))) href = await ask();
+  return typeof href === "string" && lectureKey(href) === lectureKey(url);
+}
+
 async function seekInTab(tabId, url, time, timeoutMs) {
-  const ask = () =>
-    chrome.tabs.sendMessage(tabId, { type: "lecture-memo:seek", url, time, timeoutMs }).catch(() => null);
-  let reply = await ask();
-  if (!reply && (await injectContentScript(tabId))) reply = await ask();
+  if (!(await injectIntoLecture(tabId, url))) return false;
+  const reply = await chrome.tabs.sendMessage(tabId, { type: "lecture-memo:seek", time, timeoutMs }).catch(() => null);
   return reply?.ok === true;
 }
 
@@ -176,8 +185,7 @@ async function seekInTab(tabId, url, time, timeoutMs) {
  */
 async function seek({ tabId, url, time, reopen = true }) {
   if (typeof tabId === "number" && (await seekInTab(tabId, url, time, SEEK_IN_PLACE_MS))) {
-    const tab = await chrome.tabs.update(tabId, { active: true });
-    await chrome.windows.update(tab.windowId, { focused: true });
+    await focusTab(tabId);
     return { ok: true, opened: false, tabId };
   }
   if (!reopen || !url) return { ok: false };
@@ -196,7 +204,18 @@ async function seek({ tabId, url, time, reopen = true }) {
   return { ok: true, opened: true, seeked, tabId: tab.id };
 }
 
-const handlers = { start, stop, status, progress, stopped, seek, "video-time": videoTime };
+async function playback({ tabId, url, play }) {
+  if (typeof tabId !== "number" || !(await injectIntoLecture(tabId, url))) return { ok: false };
+  const reply = await chrome.tabs.sendMessage(tabId, { type: "lecture-memo:playback", play }).catch(() => null);
+  return reply?.ok ? { ok: true, time: reply.time ?? null } : { ok: false };
+}
+
+async function focus({ tabId }) {
+  await focusTab(tabId);
+  return {};
+}
+
+const handlers = { start, stop, status, progress, stopped, seek, playback, focus, "video-time": videoTime };
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.target !== "background") return false;

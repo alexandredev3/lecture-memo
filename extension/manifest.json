@@ -5,7 +5,7 @@
   "description": "Listens to the lecture playing in a tab, transcribes it on your computer, and quizzes you on what it taught.",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsh4joJcJ5qNAsOsqa5ob3s8AR8XPV6UwpzPSvXGlqnHSK0GB9xsu+S9rrXXB4FIaMSK9O38K3Xc1srqO7gJD7GIQbxf3UtwzNDBFSkyNFylMbpM0Tm7OCLfEcE/FW1DNvu+PWxpnLAJZZ4zxjfio2UEeqpZml4DoCdw9NDdItOBHUmI8DRQisU/3aesWgyqBFbgikKrDaRIs2s0qhwRSJTyrdXCBPgVWI9IJenG1wFW7E6z56iZxXtyQT1W5SSIoQg8SN5y0O9hBRkx/iQDqww4fNsayPDVunj0yzV5hnXBTbZBYiotuI+z3jin9Dvh/2BTS41kwJNILH8PNsNar/QIDAQAB",
-  "permissions": ["activeTab", "tabCapture", "offscreen", "scripting", "storage", "nativeMessaging"],
+  "permissions": ["activeTab", "tabCapture", "offscreen", "scripting", "storage", "nativeMessaging", "sidePanel"],
   "host_permissions": ["http://127.0.0.1:8787/*"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "background": {
