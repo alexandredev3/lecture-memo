@@ -1,1 +1,1 @@
-npm run check
+lint-staged --concurrent false

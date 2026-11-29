@@ -44,7 +44,7 @@ scripts/
   install-native-host.sh  Registers the native messaging host with Chromium browsers on macOS
 ```
 
-The root `package.json` only holds development tooling (Prettier, ESLint, Husky). The server's runtime dependencies live in `server/package.json`.
+The root `package.json` only holds development tooling (Prettier, ESLint, Husky, lint-staged). The server's runtime dependencies live in `server/package.json`.
 
 ## Installation
 
@@ -87,14 +87,15 @@ Run these from the repository root:
 | `npm run typecheck`    | `tsc --noEmit` in `server/` (TypeScript 7)                      |
 | `npm run check`        | All three checks: format, lint, typecheck                       |
 
-The Husky pre-commit hook (`.husky/pre-commit`) runs `npm run check`, so a commit fails until formatting, lint and types are clean. Run `npm run format` and `npm run lint:fix` before committing instead of skipping the hook. There are no automated tests yet. Check changes by running the app: record a short lecture, generate a quiz and try rewatch.
+The Husky pre-commit hook (`.husky/pre-commit`) runs lint-staged (`lint-staged.config.js`) on the staged files only: `eslint --fix` on `.js` and `.ts` files, `prettier --write` on every file Prettier can format, and `npm run typecheck` when a staged file is TypeScript under `server/`. The fixes go into the commit. The commit fails while an error remains that the tools can't fix, so fix it instead of skipping the hook. `npm run check` still checks the whole repository. There are no automated tests yet. Check changes by running the app: record a short lecture, generate a quiz and try rewatch.
 
 ### Tooling notes
 
 - Prettier uses its defaults with `printWidth: 120` (`.prettierrc.json`). It formats JS, TS, JSON, HTML, CSS and Markdown. `.prettierignore` skips lockfiles, `server/models/` and `server/data/`. Use `// prettier-ignore` only where a layout carries meaning, like the flag/value pairs in `server/src/llm/claude-code.ts`.
 - ESLint uses the flat config in `eslint.config.js`: `@eslint/js` recommended everywhere, `typescript-eslint` recommended for `server/**/*.ts`, and per-file globals: browser and `chrome` for the extension, service worker for `background.js`, AudioWorklet for `pcm-worklet.js`, Node for the server. `content.js` is linted as a classic script because `chrome.scripting.executeScript` injects it as one.
 - There are two TypeScript versions on purpose. `server/` type checks with TypeScript 7. The root installs TypeScript 6.0 only because `typescript-eslint` doesn't support 7 yet and needs it to parse `.ts` files. Linting isn't type-aware, so type errors come from `npm run typecheck`, not ESLint.
-- Pinned versions: Prettier 3.10.1, ESLint 10.16.0, Husky 9.1.7. Dev dependencies are pinned exactly (`--save-exact`).
+- lint-staged runs with `--concurrent false` so its globs run in order. They overlap, and in parallel two fixers could write the same file at once or the type check could read a file mid-rewrite. The type check is a function task so lint-staged doesn't append file names, which would make `tsc` ignore `tsconfig.json`.
+- Pinned versions: Prettier 3.10.1, ESLint 10.16.0, Husky 9.1.7, lint-staged 17.6.2. Dev dependencies are pinned exactly (`--save-exact`).
 
 ## Rules
 
