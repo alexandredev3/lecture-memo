@@ -195,3 +195,10 @@ footer button.link {
 footer button.link:hover:not(:disabled) {
   color: var(--text);
 }
+
+#database {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

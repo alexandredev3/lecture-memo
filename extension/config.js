@@ -29,12 +29,16 @@ export function isYouTube(url) {
   return /(^|\.)youtube\.com$/.test(url.hostname) || url.hostname === "youtu.be";
 }
 
-export function quizPath(sessionId, options = {}) {
-  const query = new URLSearchParams({ session: sessionId });
+export function pagePath(page, options = {}) {
+  const query = new URLSearchParams();
   for (const [name, value] of Object.entries(options)) {
     if (value !== null && value !== undefined && value !== false) query.set(name, value === true ? "1" : String(value));
   }
-  return `quiz.html?${query}`;
+  return query.size > 0 ? `${page}?${query}` : page;
+}
+
+export function quizPath(sessionId, options = {}) {
+  return pagePath("quiz.html", { session: sessionId, ...options });
 }
 
 export function lectureKey(href) {

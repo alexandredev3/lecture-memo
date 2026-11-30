@@ -117,7 +117,7 @@ Rerun `scripts/install-native-host.sh` if you move this folder or switch Node ve
 3. Click Start listening to this tab. The icon shows `REC`.
 4. When the lecture ends, click Stop and quiz me. The quiz opens in Chrome's side panel, next to the lecture, and Claude writes the questions, which takes about a minute for an hour-long lecture.
 
-The quiz mixes short answer and multiple choice. How many questions you get depends on how much the lecture teaches: an hour-long introductory physics lecture got 19. Every answer links back to the moment in the video where the topic is taught, and Show transcript opens the minute of transcript around it. If the lecture tab was closed or reloaded, Rewatch reopens the page at that moment: YouTube links carry the time, and on other sites Chrome asks for access to the site so the extension can move the player. Quiz me so far works mid-lecture. Past lectures and their quizzes are listed in the popup and saved under `server/data/sessions/`.
+The quiz mixes short answer and multiple choice. How many questions you get depends on how much the lecture teaches: an hour-long introductory physics lecture got 19. Every answer links back to the moment in the video where the topic is taught, and Show transcript opens the minute of transcript around it. If the lecture tab was closed or reloaded, Rewatch reopens the page at that moment: YouTube links carry the time, and on other sites Chrome asks for access to the site so the extension can move the player. Quiz me so far works mid-lecture. Past lectures and their quizzes are listed in the popup and saved in a database on your computer (see [Your data](#your-data)).
 
 The side panel shows one question at a time. Previous and Next, the arrow keys or the bar of segments at the top move between them, so you can skip a question and come back to it. The results come after the last question. Rewatch plays the moment in the video next to the panel. Quiz me so far also pauses the video while you answer, and Resume the lecture plays it again. A quiz or review opened from the popup's lists goes in the side panel when the current tab is on the same site as that lecture, such as another page of the same course platform. From any other site it opens in a tab of its own, which lists every question on one page, as before. Open in a tab at the top of the panel does the same.
 
@@ -127,9 +127,17 @@ Don't mute the video or the tab while listening, because the capture records wha
 
 The server keeps running after you close the popup or Chrome. Click Stop server at the bottom of the popup to free the memory Whisper uses. When the popup started the server, its output goes to `server/data/server.log`.
 
+## Your data
+
+Lectures, transcripts, quizzes and every answer you give are kept in one SQLite file on your computer, `server/data/sessions.db` unless you open another one. Each answer keeps the choice you picked or what you wrote, and the key points you ticked, along with whether it was right.
+
+Click Database at the bottom of the popup to open the Database page in the side panel. It shows the file in use, its full path, and how many lectures, quizzes and answers it holds. Show in Finder and Copy path help you find the file to back it up or move it.
+
+To use another database, click Choose a file… on the Database page, or paste the file's path. Lecture Memo saves to that file where it is, without copying it, and opens it again the next time the server starts. Recent databases lists the files you've opened, so you can switch back. An empty file works too, and starts an empty database. The page won't open a file that isn't a SQLite database, or one that another app created, and switching is off while a lecture is being recorded. If the file you chose can't be opened when the server starts, for example because it's on a drive that isn't connected, the server uses the default database and the popup says so.
+
 ## How it works
 
-Lecture Memo has two parts that talk over HTTP on `127.0.0.1:8787`. The Chrome extension captures the tab's audio and shows the quiz. A small Node server on your computer runs Whisper, keeps each lecture in a JSON file and calls Claude.
+Lecture Memo has two parts that talk over HTTP on `127.0.0.1:8787`. The Chrome extension captures the tab's audio and shows the quiz. A small Node server on your computer runs Whisper, keeps the lectures in a SQLite database and calls Claude. It uses the SQLite built into Node (`node:sqlite`), so there's nothing extra to install.
 
 ```mermaid
 flowchart TB
@@ -138,6 +146,7 @@ flowchart TB
   subgraph chrome["Chrome"]
     popup["Popup<br/>popup.js"]
     quiz["Quiz page, in the side panel or a tab<br/>quiz.js"]
+    dbpage["Database page<br/>database.js"]
     sw["Service worker<br/>background.js"]
     off["Offscreen document<br/>offscreen.js, pcm-worklet.js"]
     cs["Content script in the lecture tab<br/>content.js"]
@@ -147,13 +156,14 @@ flowchart TB
     host["Native messaging host<br/>native-host.ts"]
     server["Lecture Memo server<br/>127.0.0.1:8787"]
     whisper["whisper-server<br/>127.0.0.1:8178"]
-    files[("server/data/sessions/*.json")]
+    db[("SQLite database<br/>server/data/sessions.db")]
   end
 
   claude["Claude<br/>through Claude Code"]
 
   you --> popup
   you --> quiz
+  you --> dbpage
   popup -->|"start, stop, status"| sw
   quiz -->|"rewatch, pause, resume"| sw
   sw <-->|"start, stop, progress"| off
@@ -161,9 +171,10 @@ flowchart TB
   popup -.->|"Start server"| host
   host -.->|"spawns"| server
   off ==>|"30 s WAV chunks"| server
-  quiz <-->|"session, quiz"| server
+  quiz <-->|"session, quiz, answers"| server
+  dbpage <-->|"file in use, open another"| server
   server ==>|"WAV"| whisper
-  server <--> files
+  server <--> db
   server ==>|"transcript"| claude
 ```
 
@@ -201,7 +212,7 @@ sequenceDiagram
     O->>S: POST /sessions/:id/chunks (WAV, video time)
     S->>W: POST /inference (WAV, language, last 40 words)
     W-->>S: text segments with timings
-    S->>S: append the chunk to the session file
+    S->>S: save the chunk in the database
     S-->>O: text
     O->>SW: progress
     SW-->>P: counts and last words, via chrome.storage.session
@@ -248,7 +259,7 @@ sequenceDiagram
   S->>S: build the prompt from the title, URL and stamped transcript
   S->>C: claude -p with a JSON schema, prompt on stdin
   C-->>S: quiz JSON
-  S->>S: validate, repair, save to the session file
+  S->>S: validate, repair, save to the database
   S-->>Q: quiz
   Q->>You: questions, explanations and Rewatch links
 ```
@@ -267,14 +278,14 @@ Before saving, the server fixes what a schema can't express. It drops wrong choi
 
 ### Reviews
 
-Every answer is saved in the lecture's session file, and the review schedule is worked out from those answers each time it's needed, one idea at a time:
+Every answer is saved in the database, and the review schedule is worked out from those answers each time it's needed, one idea at a time:
 
 - A core idea comes back one day after you first answer it. Each day you get its questions right moves it to the next gap, 3, then 7, then 21 days. After the 21-day review it's learned and stops coming back.
 - A miss, in the quiz or in a review, brings the idea back the next day.
 - A detail you got right is learned straight away, so reviews stay on the core ideas and what slipped.
 - A day only counts as right if every answer that day was, so retaking the quiz after reading the explanations doesn't count twice. Getting an idea right before it's due doesn't stretch the gap, but a miss still brings it back.
 
-A review asks one question per due idea, picking the question you answered longest ago when an idea has more than one, and one question can cover several ideas that are due. Writing a new set of questions replaces the old ones and their answers, so the quiz page asks before it starts the schedule over. In quizzes written before reviews existed, each question counts as its own core idea.
+A review asks one question per due idea, picking the question you answered longest ago when an idea has more than one, and one question can cover several ideas that are due. Writing a new set of questions starts the schedule over, so the quiz page asks first. The old set and its answers stay in the database, but reviews only use the newest set. In quizzes written before reviews existed, each question counts as its own core idea.
 
 ### Rewatching a moment
 
@@ -330,16 +341,20 @@ The server opens its port before it loads Whisper. The port works as a lock agai
 
 ### Local HTTP API
 
-| Request                      | Sent by            | What it does                                                                                                                                                                                                                                   |
-| ---------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                | popup, native host | Says whether Whisper is loaded and which provider and model are configured.                                                                                                                                                                    |
-| `POST /shutdown`             | popup              | Stops `whisper-server` and the server. Returns 409 while a quiz is being written.                                                                                                                                                              |
-| `GET /sessions`              | popup              | Lists past lectures, newest first, each with its review status: the questions due today and the next day more come due.                                                                                                                        |
-| `POST /sessions`             | service worker     | Creates a session from the tab's title, URL and the chosen language.                                                                                                                                                                           |
-| `GET /sessions/:id`          | quiz page          | Returns the session with its transcript as timestamped lines and its review status.                                                                                                                                                            |
-| `POST /sessions/:id/chunks`  | offscreen document | Transcribes one WAV chunk. Query parameters: `index`, `captureTime`, `duration`, plus `videoTime` and `rate` when the video position is known.                                                                                                 |
-| `POST /sessions/:id/quiz`    | quiz page          | Writes and saves a new quiz. Without a body, Claude picks the number of questions, between 3 and 25. The optional body `{"count": n}` asks for exactly n, from 1 to 30. Requests that arrive while a quiz is being written get that same quiz. |
-| `POST /sessions/:id/answers` | quiz page          | Saves one answer, `{"quiz": generatedAt, "question_id": "q3", "correct": true}`, and returns the updated review status. Returns 409 if the quiz has been replaced since the page loaded it.                                                    |
+| Request                      | Sent by            | What it does                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                | popup, native host | Says whether Whisper is loaded, which provider and model are configured, and which database file is in use.                                                                                                                                                                                                                                                                                                     |
+| `POST /shutdown`             | popup              | Stops `whisper-server` and the server. Returns 409 while a quiz is being written.                                                                                                                                                                                                                                                                                                                               |
+| `GET /sessions`              | popup              | Lists past lectures, newest first, each with its review status: the questions due today and the next day more come due.                                                                                                                                                                                                                                                                                         |
+| `POST /sessions`             | service worker     | Creates a session from the tab's title, URL and the chosen language.                                                                                                                                                                                                                                                                                                                                            |
+| `GET /sessions/:id`          | quiz page          | Returns the session with its transcript as timestamped lines and its review status.                                                                                                                                                                                                                                                                                                                             |
+| `POST /sessions/:id/chunks`  | offscreen document | Transcribes one WAV chunk. Query parameters: `index`, `captureTime`, `duration`, plus `videoTime` and `rate` when the video position is known.                                                                                                                                                                                                                                                                  |
+| `POST /sessions/:id/quiz`    | quiz page          | Writes and saves a new quiz. Without a body, Claude picks the number of questions, between 3 and 25. The optional body `{"count": n}` asks for exactly n, from 1 to 30. Requests that arrive while a quiz is being written get that same quiz.                                                                                                                                                                  |
+| `POST /sessions/:id/answers` | quiz page          | Saves one answer, `{"quiz": generatedAt, "question_id": "q3", "correct": true, "response": "…", "covered_key_elements": ["…"]}`, and returns the updated review status. `response` is the choice picked, which must be one of the question's, or what you wrote. `covered_key_elements` lists the key points you ticked. Both are optional. Returns 409 if the quiz has been replaced since the page loaded it. |
+| `GET /database`              | Database page      | Returns the database file in use, its size, how many lectures, quizzes and answers it holds, and the files opened before.                                                                                                                                                                                                                                                                                       |
+| `POST /database/open`        | Database page      | Switches to the SQLite file at `{"path": "~/Documents/physics.db"}` and remembers it. Returns 400 for a file that isn't a Lecture Memo database, and 409 while a chunk is being transcribed or a quiz written.                                                                                                                                                                                                  |
+| `POST /database/choose`      | Database page      | Shows the macOS Open dialog and returns `{"path": …}`, or `{"canceled": true}`.                                                                                                                                                                                                                                                                                                                                 |
+| `POST /database/reveal`      | Database page      | Shows the database file in the Finder.                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## Privacy and security
 
@@ -348,7 +363,7 @@ The server opens its port before it loads Whisper. The port works as a lock agai
 - Formulas and graphs are drawn on the quiz page. Temml and its fonts ship with the extension, so nothing is loaded from the web to show them.
 - Any website you visit can send requests to `localhost`. The server rejects requests whose `Origin` isn't a `chrome-extension://` origin, and checks the `Host` header to block DNS rebinding. Command line tools such as `curl` send no `Origin` and still work. Other installed extensions are allowed too, since the check accepts any extension origin.
 - Recording uses the `activeTab` permission, which Chrome grants when you click the extension's icon. Access to a site's pages after that is optional, and the extension only asks for it when Rewatch needs to reopen a closed tab outside YouTube.
-- Transcripts, quizzes and your answers are plain JSON files in `server/data/sessions/`, which `.gitignore` keeps out of the repository. Delete a file to forget a lecture.
+- Transcripts, quizzes and your answers, including what you wrote, stay in the SQLite file on your computer. The default one is in `server/data/`, which `.gitignore` keeps out of the repository. To forget a lecture, delete its row in `sessions`, and its chunks, quizzes and answers go with it: `sqlite3 server/data/sessions.db "PRAGMA foreign_keys = ON; DELETE FROM sessions WHERE id = '…'"`. The `sqlite3` tool leaves foreign keys off unless you turn them on.
 
 ## Configuration
 
@@ -365,7 +380,7 @@ Put settings in `server/.env`, one `NAME=value` per line. A server started from 
 | `WHISPER_URL`        |                                       | Use a whisper-server you already run instead of starting one.                   |
 | `WHISPER_SERVER_BIN` | `whisper-server`                      |                                                                                 |
 | `WHISPER_PORT`       | `8178`                                | Port for the whisper-server the server starts.                                  |
-| `LECTURE_MEMO_DATA`  | `server/data`                         | Where sessions and logs are written.                                            |
+| `LECTURE_MEMO_DATA`  | `server/data`                         | Where the default database, the logs and the choice of database are kept.       |
 | `PORT`               | `8787`                                | If you change it, also change `extension/config.js` and `manifest.json`.        |
 
 ## Cost

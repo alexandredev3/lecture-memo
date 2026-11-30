@@ -109,7 +109,13 @@ type QuestionContent = z.infer<typeof QuestionSchema>;
 export type Question = QuestionContent & { id: string };
 
 /** One graded answer, from the first quiz or a later review. */
-export type Answer = { question_id: string; correct: boolean; at: string };
+export type Answer = {
+  question_id: string;
+  correct: boolean;
+  at: string;
+  response?: string;
+  covered_key_elements?: string[];
+};
 
 export type Quiz = Omit<QuizContent, "questions"> & {
   questions: Question[];

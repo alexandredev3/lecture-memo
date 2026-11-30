@@ -27,6 +27,7 @@ extension/            Chrome extension, plain JavaScript (ES modules), HTML and 
   content.js          Injected into the lecture tab: reads and sets the video position
   popup.*             Toolbar popup: start/stop, server control, history, due reviews
   quiz.*              Quiz and review page, in the lecture tab's side panel or a tab of its own
+  database.*          Database page: the SQLite file in use, Show in Finder, open another file
   math.js             Renders \(…\) and \[…\] formulas in quiz text as MathML with Temml
   graph/              An idea's graph, drawn as SVG. figure.js (graphFigure) is what quiz.js imports
     figure.js           Compiles the curves and adds the legend and caption
@@ -46,13 +47,22 @@ server/               Local companion server (Node, TypeScript, no framework)
   src/index.ts        HTTP server on 127.0.0.1:8787, routing, Origin/Host checks
   src/config.ts       Settings from env vars and server/.env
   src/whisper.ts      Starts and talks to whisper-server
-  src/sessions.ts     Session JSON files, transcript lines, answers
+  src/db/             The SQLite database. index.ts is what the rest of the server imports
+    connection.ts       The database in use and its store: opening it at startup, switching
+    file.ts             Checks and opens a database file, refusing other apps' databases
+    migrations.ts       The schema, one migration per version
+    choice.ts           database.json: the file in use and the ones opened before
+    info.ts             What the Database page shows: file, size, counts, recent files
+    session-store.ts    SessionStore in SQLite: every query for sessions, chunks, quizzes and answers
+    sqlite.ts           Transaction and PRAGMA helpers
+  src/sessions.ts     Session types, the SessionStore interface, transcript lines
+  src/finder.ts       macOS Open dialog and Show in Finder, for the Database page
   src/review.ts       Spaced review schedule, computed from saved answers
   src/native-host.ts  Native messaging host behind the popup's Start server button
   src/llm/            LlmProvider interface, the provider registry and the Claude Code provider
   src/quiz/           Prompt, zod schema and repair, quiz generation
   models/             Whisper and VAD models (downloaded, gitignored)
-  data/               Sessions and logs (gitignored, user data)
+  data/               Default database, database.json (the file in use), logs (gitignored, user data)
 scripts/
   setup.sh                One-time setup: whisper.cpp, models, server packages, native host
   install-native-host.sh  Registers the native messaging host with Chromium browsers on macOS
@@ -119,7 +129,7 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs lint-staged (`lint-staged.c
 ### General
 
 - Keep the no-build setup. Don't add a bundler, transpiler or framework to the extension or the server.
-- Keep dependencies few. The server depends only on `zod`. Ask before adding a runtime dependency.
+- Keep dependencies few. The server depends only on `zod`, and uses Node's built-in `node:sqlite` for storage. Ask before adding a runtime dependency.
 - Don't commit anything under `server/data/` (transcripts and answers are the user's data), `server/models/`, `server/.env` or the generated `server/native-host` wrapper. `.gitignore` covers them.
 - Comments explain why, not what. The codebase uses short comments for non-obvious constraints (Chrome quirks, Whisper behavior, research rules). Keep that style.
 - When behavior that users see or that the README describes changes (HTTP API, configuration, quiz rules, review schedule, limits, cost), update the README in the same change.
@@ -133,6 +143,11 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs lint-staged (`lint-staged.c
 - The HTTP server binds `127.0.0.1` only. It rejects any `Host` other than `127.0.0.1:PORT` or `localhost:PORT` (DNS rebinding) and any `Origin` that isn't `chrome-extension://`. Requests with no `Origin`, like `curl`, are allowed. Keep those checks in front of every route.
 - The server reaches language models only through the `LlmProvider` interface in `server/src/llm/provider.ts`. Code outside `server/src/llm/` calls `generateJson` and reads `llm` from `server/src/llm/index.ts`. It never imports a provider file or checks which provider runs. A provider gets the system prompt, the user prompt, the zod schema, the model, the effort and an abort signal, and returns parsed JSON. `generateJson` applies the timeout and validates the result against the schema the same way for every provider.
 - To add a provider, add its id to `PROVIDER_IDS` in `server/src/llm/provider.ts`, write one file in `server/src/llm/` that exports an `LlmProvider`, and map the id to it in `PROVIDERS` in `server/src/llm/index.ts`. Type checking fails until every id has a provider. Put its settings under `config.llm` in `config.ts`, and document them and the new `LLM_PROVIDER` value in the README. SDKs and CLI flags stay inside that file. Its runtime dependency still needs asking first (see General).
+- Lectures live in one SQLite file, and only `server/src/db/` knows it. Code outside reads and writes sessions through the `SessionStore` interface in `sessions.ts`, which `store()` from `db/index.ts` returns for the database in use. It never runs SQL or imports `node:sqlite`. `db/session-store.ts` holds the queries. Each database gets its own store, which hands out one Session object per id and updates it after each write. To change the schema, append a migration to `MIGRATIONS` in `db/migrations.ts`. Never edit one that has shipped: `PRAGMA user_version` records how many have run, and users' files already have them.
+- Quizzes are stored as JSON documents in `quizzes.content`, because Claude writes each one whole and `upgradeQuiz` reads older shapes. What grows over time, chunks and answers, gets rows.
+- Keep the default rollback journal, not WAL. Users copy and move the database file, and with WAL a copy of the `.db` file alone can be missing recent changes.
+- The server writes only to an empty file or one whose `PRAGMA application_id` is Lecture Memo's, so it never writes into another app's database. A database chosen on the Database page is opened where it is, never copied.
+- Switching databases is refused while a chunk is being transcribed or a quiz written, because those sessions belong to the database in use. The Database page also blocks it while recording.
 - The quiz zod schema lives in `server/src/quiz/schema.ts`. Fix what a schema can't express in `cleanQuiz`, and keep old saved quizzes loading through `upgradeQuiz`.
 - The Claude Code provider runs `claude -p` with tools, MCP, settings, plugins, slash commands and session persistence all turned off, in an empty working directory (`server/data/claude-cwd`). Keep it that way: each flag keeps tokens and context out of the quiz call. `--setting-sources ""` is what actually keeps `CLAUDE.md` files out (measured with Claude Code 2.1.332: a `CLAUDE.md` in the working directory itself was ignored), but the flag's name doesn't say so. The empty directory keeps the isolation from depending on that alone.
 - `QUIZ_MODEL` picks the model. When it's empty, the provider's `defaultModel` applies, which is `claude-sonnet-5-5` for Claude Code.
@@ -145,7 +160,9 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs lint-staged (`lint-staged.c
 - The three graph colors in `theme.css` were checked as a set for colorblind readers against the card surface in both themes, which is why the server keeps at most three curves. Recheck them if you change them or the surface.
 - `content.js` is a classic script wrapped in an IIFE with an injection guard. Don't add `import` or `export` to it.
 - Ask only for permissions the feature needs. Recording relies on `activeTab`. Host access to other sites is optional and requested only when Rewatch needs it.
-- Chrome opens a side panel only in response to a click. Call `chrome.sidePanel.open()` before the click handler awaits anything (see `openQuiz` in `popup.js`).
+- Chrome opens a side panel only in response to a click. Call `chrome.sidePanel.open()` before the click handler awaits anything (see `openPage` in `popup.js`).
+- The Database page asks the server to show the macOS Open dialog (`POST /database/choose`). A file input can't tell a page the file's path, and the server needs the path to open the file where it is.
+- Answers are saved with what the student picked or wrote (`response`) and, for a checklist, the key points they ticked (`covered_key_elements`). The server refuses a multiple-choice response that isn't one of the question's choices.
 - The server port appears in `extension/config.js`, `extension/manifest.json` (`host_permissions`) and `server/src/config.ts`. Change all three together.
 - Don't change the manifest `key`. It fixes the extension ID that the native messaging host allows.
 
