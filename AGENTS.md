@@ -48,14 +48,14 @@ server/               Local companion server (Node, TypeScript, no framework)
   src/config.ts       Settings from env vars and server/.env
   src/whisper.ts      Starts and talks to whisper-server
   src/db/             The SQLite database. index.ts is what the rest of the server imports
-    connection.ts       The database in use: opening it at startup, switching, transactions
+    connection.ts       The database in use and its store: opening it at startup, switching
     file.ts             Checks and opens a database file, refusing other apps' databases
     migrations.ts       The schema, one migration per version
     choice.ts           database.json: the file in use and the ones opened before
     info.ts             What the Database page shows: file, size, counts, recent files
+    session-store.ts    SessionStore in SQLite: every query for sessions, chunks, quizzes and answers
     sqlite.ts           Transaction and PRAGMA helpers
-  src/sessions.ts     Sessions, chunks, quizzes and answers in the database, transcript lines
-  src/import-json.ts  Copies the JSON session files of versions before the database into it
+  src/sessions.ts     Session types, the SessionStore interface, transcript lines
   src/finder.ts       macOS Open dialog and Show in Finder, for the Database page
   src/review.ts       Spaced review schedule, computed from saved answers
   src/native-host.ts  Native messaging host behind the popup's Start server button
@@ -143,7 +143,7 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs lint-staged (`lint-staged.c
 - The HTTP server binds `127.0.0.1` only. It rejects any `Host` other than `127.0.0.1:PORT` or `localhost:PORT` (DNS rebinding) and any `Origin` that isn't `chrome-extension://`. Requests with no `Origin`, like `curl`, are allowed. Keep those checks in front of every route.
 - The server reaches language models only through the `LlmProvider` interface in `server/src/llm/provider.ts`. Code outside `server/src/llm/` calls `generateJson` and reads `llm` from `server/src/llm/index.ts`. It never imports a provider file or checks which provider runs. A provider gets the system prompt, the user prompt, the zod schema, the model, the effort and an abort signal, and returns parsed JSON. `generateJson` applies the timeout and validates the result against the schema the same way for every provider.
 - To add a provider, add its id to `PROVIDER_IDS` in `server/src/llm/provider.ts`, write one file in `server/src/llm/` that exports an `LlmProvider`, and map the id to it in `PROVIDERS` in `server/src/llm/index.ts`. Type checking fails until every id has a provider. Put its settings under `config.llm` in `config.ts`, and document them and the new `LLM_PROVIDER` value in the README. SDKs and CLI flags stay inside that file. Its runtime dependency still needs asking first (see General).
-- Lectures live in one SQLite file. Only `server/src/db/` opens database files, and code outside it imports from `db/index.ts`. `sessions.ts` holds the SQL for sessions, chunks, quizzes and answers. To change the schema, append a migration to `MIGRATIONS` in `db/migrations.ts`. Never edit one that has shipped: `PRAGMA user_version` records how many have run, and users' files already have them.
+- Lectures live in one SQLite file, and only `server/src/db/` knows it. Code outside reads and writes sessions through the `SessionStore` interface in `sessions.ts`, which `store()` from `db/index.ts` returns for the database in use. It never runs SQL or imports `node:sqlite`. `db/session-store.ts` holds the queries. Each database gets its own store, which hands out one Session object per id and updates it after each write. To change the schema, append a migration to `MIGRATIONS` in `db/migrations.ts`. Never edit one that has shipped: `PRAGMA user_version` records how many have run, and users' files already have them.
 - Quizzes are stored as JSON documents in `quizzes.content`, because Claude writes each one whole and `upgradeQuiz` reads older shapes. What grows over time, chunks and answers, gets rows.
 - Keep the default rollback journal, not WAL. Users copy and move the database file, and with WAL a copy of the `.db` file alone can be missing recent changes.
 - The server writes only to an empty file or one whose `PRAGMA application_id` is Lecture Memo's, so it never writes into another app's database. A database chosen on the Database page is opened where it is, never copied.

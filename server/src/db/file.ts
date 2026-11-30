@@ -32,7 +32,6 @@ export function checkFile(file: string): void {
     throw new DatabaseFileError(`There's no file at ${file}`);
   }
   if (!stat.isFile()) throw new DatabaseFileError(`${file} is a folder, not a database file`);
-  // SQLite treats an empty file as an empty database, which makes `touch` a way to start a new one.
   if (stat.size === 0) return;
   const header = Buffer.alloc(SQLITE_HEADER.length);
   const fd = fs.openSync(file, "r");

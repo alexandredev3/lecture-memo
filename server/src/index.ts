@@ -8,28 +8,14 @@ import {
   databaseFile,
   databaseInfo,
   openStartupDatabase,
+  store,
   switchDatabase,
-  usingDefaultDatabase,
 } from "./db/index.ts";
 import { canUseFinder, chooseFile, revealInFinder } from "./finder.ts";
-import { importLegacySessions } from "./import-json.ts";
 import { llm } from "./llm/index.ts";
 import { NotEnoughTranscriptError, generateQuiz, quizModel } from "./quiz/generate.ts";
 import type { Answer, Quiz } from "./quiz/schema.ts";
-import {
-  addAnswer,
-  addChunk,
-  addQuiz,
-  createSession,
-  getSession,
-  languageFor,
-  listSessions,
-  promptBefore,
-  saveDetectedLanguage,
-  summarize,
-  transcriptLines,
-  type Session,
-} from "./sessions.ts";
+import { languageFor, promptBefore, summarize, transcriptLines, type Session } from "./sessions.ts";
 import { reviewSummary } from "./review.ts";
 import { startWhisper, stopWhisper, transcribe, whisperReady } from "./whisper.ts";
 
@@ -81,7 +67,7 @@ function numberParam(params: URLSearchParams, name: string): number | null {
 }
 
 function requireSession(id: string): Session {
-  const session = getSession(id);
+  const session = store().get(id);
   if (!session) throw new HttpError(404, "No such session");
   return session;
 }
@@ -101,7 +87,7 @@ async function transcribeChunk(session: Session, index: number, wav: Buffer, par
   if (wav.length < 44) throw new HttpError(400, "Expected a WAV file in the body");
 
   const result = await transcribe(wav, { language: languageFor(session), prompt: promptBefore(session, index) });
-  addChunk(session, {
+  store().addChunk(session, {
     index,
     captureTime: numberParam(params, "captureTime") ?? 0,
     videoTime: numberParam(params, "videoTime"),
@@ -116,7 +102,7 @@ async function transcribeChunk(session: Session, index: number, wav: Buffer, par
     .join("")
     .trim();
   if (session.language === "auto" && !session.detectedLanguage && result.language && text.split(/\s+/).length >= 8) {
-    saveDetectedLanguage(session, result.language);
+    store().saveDetectedLanguage(session, result.language);
   }
   return { index, text, language: session.detectedLanguage ?? result.language };
 }
@@ -127,7 +113,7 @@ async function handleQuiz(session: Session, body: Record<string, unknown>): Prom
   if (pending) return pending;
 
   const job = generateQuiz(session, count).then((quiz) => {
-    addQuiz(session, quiz);
+    store().addQuiz(session, quiz);
     return quiz;
   });
   quizzesInFlight.set(session.id, job);
@@ -168,7 +154,7 @@ function handleAnswer(session: Session, body: Record<string, unknown>) {
   const question = quiz.questions.find((q) => q.id === body.question_id);
   if (!question || typeof body.correct !== "boolean") throw new HttpError(400, "Expected question_id and correct");
 
-  addAnswer(session, {
+  store().addAnswer(session, {
     question_id: question.id,
     correct: body.correct,
     at: new Date().toISOString(),
@@ -247,11 +233,11 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
   if (parts[0] !== "sessions") throw new HttpError(404, "Not found");
 
   if (parts.length === 1 && method === "GET") {
-    return send(res, 200, listSessions().map(summarize));
+    return send(res, 200, store().list().map(summarize));
   }
   if (parts.length === 1 && method === "POST") {
     const body = await readJson(req);
-    const session = createSession({
+    const session = store().create({
       title: typeof body.title === "string" ? body.title : "",
       url: typeof body.url === "string" ? body.url : "",
       tabId: typeof body.tabId === "number" ? body.tabId : null,
@@ -321,7 +307,6 @@ async function main(): Promise<void> {
   process.on("SIGTERM", shutdown);
   openStartupDatabase();
   await listen();
-  if (usingDefaultDatabase()) importLegacySessions(path.join(config.dataDir, "sessions"));
   console.log(`Lecture Memo server listening on http://127.0.0.1:${config.port}`);
   console.log(`Database: ${databaseFile()}`);
   const databaseWarning = currentDatabase().warning;

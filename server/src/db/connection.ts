@@ -2,27 +2,31 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { config } from "../config.ts";
+import type { SessionStore } from "../sessions.ts";
 import { readChoice, writeChoice } from "./choice.ts";
 import { DatabaseFileError, canonical, checkFile, expandPath, openFile } from "./file.ts";
-import { inTransaction } from "./sqlite.ts";
+import { sqliteSessionStore } from "./session-store.ts";
 
-export const defaultDatabasePath = path.join(config.dataDir, "lecture-memo.db");
+export const defaultDatabasePath = path.join(config.dataDir, "sessions.db");
 
-let current: { file: string; db: DatabaseSync } | null = null;
+type OpenDatabase = { file: string; database: DatabaseSync; store: SessionStore };
+
+let current: OpenDatabase | null = null;
 let warning: string | null = null;
 
-export function db(): DatabaseSync {
+function open(file: string): OpenDatabase {
+  const database = openFile(file);
+  return { file, database, store: sqliteSessionStore(database) };
+}
+
+export function store(): SessionStore {
   if (!current) throw new Error("No database is open");
-  return current.db;
+  return current.store;
 }
 
 export function databaseFile(): string {
   if (!current) throw new Error("No database is open");
   return current.file;
-}
-
-export function transaction<T>(run: () => T): T {
-  return inTransaction(db(), run);
 }
 
 export function startupWarning(): string | null {
@@ -33,10 +37,9 @@ export function usingDefaultDatabase(): boolean {
   return databaseFile() === canonical(defaultDatabasePath);
 }
 
-function openDefault(): { file: string; db: DatabaseSync } {
+function openDefault(): OpenDatabase {
   fs.mkdirSync(path.dirname(defaultDatabasePath), { recursive: true });
-  const database = openFile(defaultDatabasePath);
-  return { file: canonical(defaultDatabasePath), db: database };
+  return open(canonical(defaultDatabasePath));
 }
 
 export function openStartupDatabase(): void {
@@ -44,7 +47,7 @@ export function openStartupDatabase(): void {
   if (chosen && chosen !== canonical(defaultDatabasePath)) {
     try {
       checkFile(chosen);
-      current = { file: chosen, db: openFile(chosen) };
+      current = open(chosen);
       return;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
@@ -63,15 +66,15 @@ export function switchDatabase(input: string): void {
   checkFile(requested);
   const file = canonical(requested);
   if (file !== current?.file) {
-    const database = openFile(file);
-    current?.db.close();
-    current = { file, db: database };
+    const next = open(file);
+    current?.database.close();
+    current = next;
   }
   warning = null;
   writeChoice(file);
 }
 
 export function closeDatabase(): void {
-  current?.db.close();
+  current?.database.close();
   current = null;
 }

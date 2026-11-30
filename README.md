@@ -129,13 +129,11 @@ The server keeps running after you close the popup or Chrome. Click Stop server 
 
 ## Your data
 
-Lectures, transcripts, quizzes and every answer you give are kept in one SQLite file on your computer, `server/data/lecture-memo.db` unless you open another one. Each answer keeps the choice you picked or what you wrote, and the key points you ticked, along with whether it was right.
+Lectures, transcripts, quizzes and every answer you give are kept in one SQLite file on your computer, `server/data/sessions.db` unless you open another one. Each answer keeps the choice you picked or what you wrote, and the key points you ticked, along with whether it was right.
 
 Click Database at the bottom of the popup to open the Database page in the side panel. It shows the file in use, its full path, and how many lectures, quizzes and answers it holds. Show in Finder and Copy path help you find the file to back it up or move it.
 
 To use another database, click Choose a file… on the Database page, or paste the file's path. Lecture Memo saves to that file where it is, without copying it, and opens it again the next time the server starts. Recent databases lists the files you've opened, so you can switch back. An empty file works too, and starts an empty database. The page won't open a file that isn't a SQLite database, or one that another app created, and switching is off while a lecture is being recorded. If the file you chose can't be opened when the server starts, for example because it's on a drive that isn't connected, the server uses the default database and the popup says so.
-
-Versions before the database saved each lecture as a JSON file in `server/data/sessions/`. When the server starts, it copies those lectures into the default database, keeping any lecture the database has a newer copy of. Once every file is in, it renames the folder to `sessions-imported` so they're imported only once. Delete that folder when you've checked that your lectures are all there.
 
 ## How it works
 
@@ -158,7 +156,7 @@ flowchart TB
     host["Native messaging host<br/>native-host.ts"]
     server["Lecture Memo server<br/>127.0.0.1:8787"]
     whisper["whisper-server<br/>127.0.0.1:8178"]
-    db[("SQLite database<br/>server/data/lecture-memo.db")]
+    db[("SQLite database<br/>server/data/sessions.db")]
   end
 
   claude["Claude<br/>through Claude Code"]
@@ -365,7 +363,7 @@ The server opens its port before it loads Whisper. The port works as a lock agai
 - Formulas and graphs are drawn on the quiz page. Temml and its fonts ship with the extension, so nothing is loaded from the web to show them.
 - Any website you visit can send requests to `localhost`. The server rejects requests whose `Origin` isn't a `chrome-extension://` origin, and checks the `Host` header to block DNS rebinding. Command line tools such as `curl` send no `Origin` and still work. Other installed extensions are allowed too, since the check accepts any extension origin.
 - Recording uses the `activeTab` permission, which Chrome grants when you click the extension's icon. Access to a site's pages after that is optional, and the extension only asks for it when Rewatch needs to reopen a closed tab outside YouTube.
-- Transcripts, quizzes and your answers, including what you wrote, stay in the SQLite file on your computer. The default one is in `server/data/`, which `.gitignore` keeps out of the repository. To forget a lecture, delete its row in `sessions`, and its chunks, quizzes and answers go with it: `sqlite3 server/data/lecture-memo.db "PRAGMA foreign_keys = ON; DELETE FROM sessions WHERE id = '…'"`. The `sqlite3` tool leaves foreign keys off unless you turn them on.
+- Transcripts, quizzes and your answers, including what you wrote, stay in the SQLite file on your computer. The default one is in `server/data/`, which `.gitignore` keeps out of the repository. To forget a lecture, delete its row in `sessions`, and its chunks, quizzes and answers go with it: `sqlite3 server/data/sessions.db "PRAGMA foreign_keys = ON; DELETE FROM sessions WHERE id = '…'"`. The `sqlite3` tool leaves foreign keys off unless you turn them on.
 
 ## Configuration
 
