@@ -2,7 +2,7 @@
 
 Lecture Memo is a Chrome extension that listens to the lecture playing in a browser tab, transcribes it on your computer with Whisper, and has Claude turn the transcript into study questions. Every answer links back to the moment in the video where the topic is taught.
 
-It works on any site that plays the lecture in a Chrome tab, course platforms and YouTube included. Because it records the tab's audio, the site doesn't have to offer captions or a transcript.
+It works on any site that plays the lecture in a Chrome tab, course platforms and YouTube included. It records the tab's audio, so the site doesn't have to offer captions or a transcript.
 
 The way it writes and shows the questions is based on published research about learning by testing yourself. The studies are cited under [Why](#why).
 
