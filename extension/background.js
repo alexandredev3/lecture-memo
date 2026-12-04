@@ -4,6 +4,10 @@ import { isYouTube, lectureKey, postJson } from "./config.js";
 const OFFSCREEN_URL = "offscreen.html";
 const IDLE = { recording: null, lastSessionId: null };
 
+const SEEK_IN_PLACE_MS = 2500; // the player is already loaded
+const SEEK_AFTER_OPEN_MS = 20000; // a page we just opened still has to load its player
+const PAGE_LOAD_MS = 30000;
+
 async function getState() {
   const { state } = await chrome.storage.session.get("state");
   return state ?? IDLE;
@@ -135,10 +139,6 @@ async function videoTime() {
     return null; // no content script or no <video> in the page
   }
 }
-
-const SEEK_IN_PLACE_MS = 2500; // the player is already loaded
-const SEEK_AFTER_OPEN_MS = 20000; // a page we just opened still has to load its player
-const PAGE_LOAD_MS = 30000;
 
 /** Resolves true once the tab has finished loading, false if it closes or takes too long. */
 function tabLoaded(tabId) {

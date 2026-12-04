@@ -27,6 +27,8 @@ extension/            Chrome extension, plain JavaScript (ES modules), HTML and 
   content.js          Injected into the lecture tab: reads and sets the video position
   popup.*             Toolbar popup: start/stop, server control, history, due reviews
   quiz.*              Quiz and review page, in the lecture tab's side panel or a tab of its own
+  lectures.*          Lectures page: every lecture and the reviews due, linked from the top of a quiz
+  lecture-list.*      The lecture rows that the popup and the Lectures page both list
   database.*          Database page: the SQLite file in use, Show in Finder, open another file
   math.js             Renders \(…\) and \[…\] formulas in quiz text as MathML with Temml
   graph/              An idea's graph, drawn as SVG. figure.js (graphFigure) is what quiz.js imports

@@ -1,0 +1,65 @@
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 32px 16px 64px;
+  display: grid;
+  gap: 14px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+h2 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.page-head p {
+  margin: 0 0 8px;
+}
+
+.card {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+}
+
+.panel main {
+  padding: 12px 14px 24px;
+  gap: 10px;
+}
+
+.panel .eyebrow {
+  display: none;
+}
+
+.panel h1 {
+  font-size: 16px;
+  margin-bottom: 2px;
+}
+
+.panel .page-head p {
+  font-size: 13px;
+}
+
+.panel .card {
+  padding: 12px 14px;
+}

@@ -1,9 +1,11 @@
 import { SERVER_URL, api, formatTime, pagePath, postJson, toBackground } from "./config.js";
+import { dueRows, lectureRows } from "./lecture-list.js";
 
 // Registered by scripts/install-native-host.sh; it launches the server in ../server.
 const NATIVE_HOST = "lecture_memo";
 // Enough to transcribe the last chunk or two.
 const STOP_BEFORE_RELOAD_MS = 8000;
+const RECENT_LECTURES = 6;
 
 const $ = (id) => document.getElementById(id);
 let elapsedTimer = null;
@@ -93,26 +95,6 @@ function render() {
   $("rec-error").hidden = !recording.error;
 }
 
-function sessionRow(session, metaText, label, onClick) {
-  const li = document.createElement("li");
-  const info = document.createElement("div");
-  info.className = "session-info";
-  const title = document.createElement("div");
-  title.className = "session-title";
-  title.textContent = session.title || session.url || "Untitled lecture";
-  title.title = title.textContent;
-  const meta = document.createElement("div");
-  meta.className = "session-meta";
-  meta.textContent = metaText;
-  info.append(title, meta);
-
-  const button = document.createElement("button");
-  button.textContent = label;
-  button.addEventListener("click", onClick);
-  li.append(info, button);
-  return li;
-}
-
 async function renderHistory() {
   let sessions;
   try {
@@ -120,32 +102,14 @@ async function renderHistory() {
   } catch {
     return;
   }
-  const dateOf = (session) =>
-    new Date(session.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const open = (session, mode) => openQuiz(session.id, { mode, panelTab: panelTabFor(session) }).then(uncoverPanel);
 
-  // Every lecture with questions due, however old: reviews only work if they happen.
-  const due = sessions.filter((s) => (s.review?.questionIds.length ?? 0) > 0);
-  $("due-sessions").replaceChildren(
-    ...due.map((s) => {
-      const count = s.review.questionIds.length;
-      return sessionRow(s, `${count} question${count === 1 ? "" : "s"} due · ${dateOf(s)}`, "Review", () =>
-        openQuiz(s.id, { mode: "review", panelTab: panelTabFor(s) }).then(uncoverPanel),
-      );
-    }),
-  );
+  const due = dueRows(sessions, open);
+  $("due-sessions").replaceChildren(...due);
   $("reviews").hidden = due.length === 0;
 
-  const recent = sessions.filter((s) => s.words > 0).slice(0, 6);
-  $("sessions").replaceChildren(
-    ...recent.map((s) =>
-      sessionRow(
-        s,
-        `${dateOf(s)} · ${formatTime(s.listenedSeconds)} · ${s.words.toLocaleString()} words`,
-        s.hasQuiz ? "Quiz" : "Make quiz",
-        () => openQuiz(s.id, { panelTab: panelTabFor(s) }).then(uncoverPanel),
-      ),
-    ),
-  );
+  const recent = lectureRows(sessions, open, RECENT_LECTURES);
+  $("sessions").replaceChildren(...recent);
   $("history").hidden = recent.length === 0;
 }
 
