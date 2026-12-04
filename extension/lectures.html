@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lectures · Lecture Memo</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="lecture-list.css" />
+    <link rel="stylesheet" href="lectures.css" />
+    <script type="module" src="lectures.js"></script>
+  </head>
+  <body>
+    <main>
+      <header class="page-head">
+        <p class="eyebrow">Lecture Memo</p>
+        <h1>Lectures</h1>
+        <p class="muted">Every lecture you've listened to, newest first.</p>
+        <button id="open-tab" class="link" hidden>Open in a tab</button>
+      </header>
+
+      <p id="offline" class="card" hidden>
+        <strong>The companion server isn't running.</strong> Start it from the popup, then open this page again.
+      </p>
+
+      <p id="empty" class="card" hidden>
+        No lectures yet. Open one, click the Lecture Memo icon and Start listening to this tab.
+      </p>
+
+      <section id="reviews" class="card" hidden>
+        <h2>Due for review</h2>
+        <ul id="due-sessions" class="session-list"></ul>
+      </section>
+
+      <section id="history" class="card" hidden>
+        <h2>All lectures</h2>
+        <ul id="sessions" class="session-list"></ul>
+      </section>
+    </main>
+  </body>
+</html>

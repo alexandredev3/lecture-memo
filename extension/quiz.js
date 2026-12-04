@@ -1,4 +1,4 @@
-import { api, formatTime, isYouTube, postJson, quizPath, toBackground } from "./config.js";
+import { api, formatTime, isYouTube, pagePath, postJson, quizPath, toBackground } from "./config.js";
 import { graphFigure } from "./graph/figure.js";
 import { mathText } from "./math.js";
 
@@ -188,6 +188,10 @@ function renderDueBanner() {
 
 function pageUrl(mode = null, { inPanel = panelView } = {}) {
   return quizPath(sessionId, { mode, view: inPanel ? "panel" : null, tab: inPanel ? panelTab : null });
+}
+
+function lecturesUrl() {
+  return pagePath("lectures.html", { view: panelView ? "panel" : null, tab: panelView ? panelTab : null });
 }
 
 function renderTranscript() {
@@ -729,6 +733,7 @@ async function load() {
   }
 }
 
+$("back").href = lecturesUrl();
 $("regenerate").addEventListener("click", regenerate);
 $("stale-regenerate").addEventListener("click", regenerate);
 $("due-review").addEventListener("click", () => location.assign(pageUrl("review")));

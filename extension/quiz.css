@@ -32,6 +32,17 @@ h1 {
   margin: 0;
 }
 
+.back {
+  display: inline-block;
+  margin-bottom: 12px;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
 .head-actions {
   display: flex;
   align-items: center;
@@ -584,6 +595,10 @@ summary {
 
 .panel .page-head {
   margin-bottom: 10px;
+}
+
+.panel .back {
+  margin-bottom: 4px;
 }
 
 .panel #meta {
