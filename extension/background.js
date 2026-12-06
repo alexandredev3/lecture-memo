@@ -13,10 +13,33 @@ async function getState() {
   return state ?? IDLE;
 }
 
-async function setState(patch) {
-  const state = { ...(await getState()), ...patch };
-  await chrome.storage.session.set({ state });
-  return state;
+let stateWrites = Promise.resolve();
+
+/**
+ * Applies one change at a time. Pausing makes the offscreen document send a chunk, and that
+ * chunk's progress report would otherwise write back the recording from before the pause.
+ */
+function setState(patch) {
+  const write = stateWrites.then(async () => {
+    const current = await getState();
+    const state = { ...current, ...(typeof patch === "function" ? patch(current) : patch) };
+    await chrome.storage.session.set({ state });
+    return state;
+  });
+  stateWrites = write.catch(() => {});
+  return write;
+}
+
+/** Changes the recording, if `sessionId` is still the one in progress. */
+function updateRecording(sessionId, change) {
+  return setState(({ recording }) =>
+    recording?.sessionId === sessionId ? { recording: { ...recording, ...change(recording) } } : {},
+  );
+}
+
+async function showBadge({ paused }) {
+  await chrome.action.setBadgeBackgroundColor({ color: paused ? "#5f6368" : "#d93025" });
+  await chrome.action.setBadgeText({ text: paused ? "||" : "REC" });
 }
 
 async function hasOffscreen() {
@@ -70,6 +93,9 @@ async function start({ tabId, streamId, title, url, language }) {
       title,
       url,
       startedAt: Date.now(),
+      // Paused time doesn't count as listening: the popup's clock leaves it out, like the chunks do.
+      pausedAt: null,
+      pausedMs: 0,
       sent: 0,
       done: 0,
       skipped: 0,
@@ -84,9 +110,32 @@ async function start({ tabId, streamId, title, url, language }) {
     await finish(session.id);
     throw new Error(reply?.error ?? "Could not start capturing the tab");
   }
-  await chrome.action.setBadgeBackgroundColor({ color: "#d93025" });
-  await chrome.action.setBadgeText({ text: "REC" });
+  await showBadge({ paused: false });
   return { sessionId: session.id };
+}
+
+async function pause() {
+  const { recording } = await getState();
+  if (!recording) throw new Error("Not listening to a tab.");
+  if (recording.pausedAt !== null) return {};
+  const reply = await toOffscreen({ type: "pause" });
+  if (!reply || reply.error) throw new Error(reply?.error ?? "Could not pause the capture");
+  const state = await updateRecording(recording.sessionId, () => ({ pausedAt: Date.now() }));
+  if (state.recording?.sessionId === recording.sessionId) await showBadge({ paused: true });
+  return {};
+}
+
+async function resume() {
+  const { recording } = await getState();
+  if (!recording) throw new Error("Not listening to a tab.");
+  if (recording.pausedAt === null) return {};
+  const reply = await toOffscreen({ type: "resume" });
+  if (!reply || reply.error) throw new Error(reply?.error ?? "Could not resume the capture");
+  const state = await updateRecording(recording.sessionId, (current) =>
+    current.pausedAt === null ? {} : { pausedAt: null, pausedMs: current.pausedMs + Date.now() - current.pausedAt },
+  );
+  if (state.recording?.sessionId === recording.sessionId) await showBadge({ paused: false });
+  return {};
 }
 
 async function stop() {
@@ -117,10 +166,8 @@ async function status() {
 }
 
 async function progress(message) {
-  const { recording } = await getState();
-  if (!recording || recording.sessionId !== message.sessionId) return {};
   const { sent, done, skipped, failed, lastText, error } = message;
-  await setState({ recording: { ...recording, sent, done, skipped, failed, lastText, error } });
+  await updateRecording(message.sessionId, () => ({ sent, done, skipped, failed, lastText, error }));
   return {};
 }
 
@@ -215,7 +262,19 @@ async function focus({ tabId }) {
   return {};
 }
 
-const handlers = { start, stop, status, progress, stopped, seek, playback, focus, "video-time": videoTime };
+const handlers = {
+  start,
+  stop,
+  pause,
+  resume,
+  status,
+  progress,
+  stopped,
+  seek,
+  playback,
+  focus,
+  "video-time": videoTime,
+};
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.target !== "background") return false;

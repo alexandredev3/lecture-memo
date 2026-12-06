@@ -76,9 +76,16 @@ function render() {
   clearInterval(elapsedTimer);
   if (!recording) return;
 
-  const tick = () => ($("elapsed").textContent = formatTime((Date.now() - recording.startedAt) / 1000));
+  const paused = recording.pausedAt !== null;
+  $("recording").classList.toggle("paused", paused);
+  $("live-label").textContent = paused ? "Paused" : "Listening";
+  $("pause").textContent = paused ? "Resume" : "Pause";
+  $("paused-note").hidden = !paused;
+
+  const listened = () => ((recording.pausedAt ?? Date.now()) - recording.startedAt - recording.pausedMs) / 1000;
+  const tick = () => ($("elapsed").textContent = formatTime(listened()));
   tick();
-  elapsedTimer = setInterval(tick, 1000);
+  if (!paused) elapsedTimer = setInterval(tick, 1000);
 
   $("rec-title").textContent = recording.title || recording.url;
   const pending = recording.sent - recording.done;
@@ -137,6 +144,19 @@ async function startListening() {
     showMessage(error.message);
   } finally {
     $("start").disabled = false;
+  }
+}
+
+async function togglePause() {
+  const recording = state?.recording;
+  if (!recording) return;
+  $("pause").disabled = true;
+  try {
+    await toBackground({ type: recording.pausedAt === null ? "pause" : "resume" });
+  } catch (error) {
+    showMessage(error.message);
+  } finally {
+    $("pause").disabled = false;
   }
 }
 
@@ -261,6 +281,7 @@ async function init() {
     openPage("database.html", { panelTab: activeTab?.id ?? null }).then(uncoverPanel),
   );
   $("start").addEventListener("click", startListening);
+  $("pause").addEventListener("click", togglePause);
   $("stop").addEventListener("click", stopListening);
   $("quiz-so-far").addEventListener("click", () => {
     const recording = state?.recording;

@@ -106,6 +106,18 @@ select {
   animation: pulse 1.6s ease-in-out infinite;
 }
 
+#recording.paused .dot {
+  background: var(--muted);
+  animation: none;
+}
+
+button.small {
+  margin-left: auto;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.35;
