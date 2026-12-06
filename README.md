@@ -115,7 +115,8 @@ Rerun `scripts/install-native-host.sh` if you move this folder or switch Node ve
 1. Open the lecture and press play.
 2. Click the Lecture Memo icon. If the server is off, click Start server. It takes a few seconds to load Whisper.
 3. Click Start listening to this tab. The icon shows `REC`.
-4. When the lecture ends, click Stop and quiz me. The quiz opens in Chrome's side panel, next to the lecture, and Claude writes the questions, which takes about a minute for an hour-long lecture.
+4. To leave part of the lecture out of the quiz, such as a tangent or a break, click Pause in the popup. The lecture keeps playing, but nothing is transcribed and the listening clock stops until you click Resume. The icon shows `||` while paused.
+5. When the lecture ends, click Stop and quiz me. The quiz opens in Chrome's side panel, next to the lecture, and Claude writes the questions, which takes about a minute for an hour-long lecture.
 
 The quiz mixes short answer and multiple choice. How many questions you get depends on how much the lecture teaches: an hour-long introductory physics lecture got 19. Every answer links back to the moment in the video where the topic is taught, and Show transcript opens the minute of transcript around it. If the lecture tab was closed or reloaded, Rewatch reopens the page at that moment: YouTube links carry the time, and on other sites Chrome asks for access to the site so the extension can move the player. Quiz me so far works mid-lecture. Past lectures and their quizzes are listed in the popup and on the Lectures page, and saved in a database on your computer (see [Your data](#your-data)).
 
@@ -166,9 +167,9 @@ flowchart TB
   you --> quiz
   you --> lectures
   you --> dbpage
-  popup -->|"start, stop, status"| sw
+  popup -->|"start, pause, resume, stop, status"| sw
   quiz -->|"rewatch, pause, resume"| sw
-  sw <-->|"start, stop, progress"| off
+  sw <-->|"start, pause, resume, stop, progress"| off
   sw <-->|"video time, seek, pause, play"| cs
   popup -.->|"Start server"| host
   host -.->|"spawns"| server
@@ -228,13 +229,15 @@ The server passes each chunk to `whisper-server`, the HTTP server that ships wit
 
 When you stop, the offscreen document sends what's left (if it's at least 2 seconds long), waits for the queue to drain and closes. Closing the lecture tab stops the recording the same way.
 
+Pause ends the chunk the same way, then drops the audio blocks until you resume. The capture stays open, so the tab keeps playing through the `AudioContext`, and resuming doesn't need a new stream ID, which Chrome only hands out after a click in the popup. A chunk never spans a pause.
+
 ### Timestamps
 
-Each question links to a position in the video. That position drifts away from the time since you clicked Start as soon as you pause, skip ahead or change the speed, so the extension asks the page where the video is.
+Each question links to a position in the video. That position drifts away from the time since you clicked Start as soon as you pause the video, skip ahead or change the speed, so the extension asks the page where the video is.
 
 At every chunk boundary the offscreen document asks the content script for the video's `currentTime` and `playbackRate`. The content script looks for a `<video>` element in every frame it can reach, preferring the one that's playing and then the largest, since ads and previews are small. Panda Video embeds play in a cross-origin iframe the extension can't enter, so for those the content script reads the position from the messages the player posts to the page.
 
-The server places each Whisper segment at `videoTime + segment.start × playbackRate` and groups the transcript into lines of about 10 seconds, each stamped `[mm:ss]`. Claude sees those stamps and gives every question the time of the line it's based on. When the page has no video the extension can read, the stamps are listening time instead.
+The server places each Whisper segment at `videoTime + segment.start × playbackRate` and groups the transcript into lines of about 10 seconds, each stamped `[mm:ss]`. Claude sees those stamps and gives every question the time of the line it's based on. When the page has no video the extension can read, the stamps are listening time instead. Listening time leaves out the time Lecture Memo was paused, like the clock in the popup. After a pause the offscreen document asks for the video position again, since you may have skipped ahead in the meantime.
 
 ### Writing the questions
 

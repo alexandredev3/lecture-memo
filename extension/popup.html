@@ -51,8 +51,15 @@
     </section>
 
     <section id="recording" class="card" hidden>
-      <div class="live"><span class="dot"></span>Listening · <span id="elapsed">0:00</span></div>
+      <div class="live">
+        <span class="dot"></span>
+        <span><span id="live-label">Listening</span> · <span id="elapsed">0:00</span></span>
+        <button id="pause" class="small" title="Leave out what plays until you resume. The lecture keeps playing.">
+          Pause
+        </button>
+      </div>
       <p id="rec-title" class="rec-title"></p>
+      <p id="paused-note" class="muted" hidden>Paused. What the tab plays now isn't transcribed.</p>
       <p id="rec-progress" class="muted"></p>
       <blockquote id="last-text" hidden></blockquote>
       <p id="rec-error" class="error" hidden></p>

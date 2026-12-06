@@ -11,11 +11,13 @@ const RETRY_DELAYS_MS = [2000, 5000, 15000];
 
 let recording = null;
 
+const handlers = { start, stop, pause, resume };
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.target !== "offscreen") return false;
-  const action = message.type === "start" ? start(message) : message.type === "stop" ? stop() : null;
-  if (!action) return false;
-  action.then(sendResponse, (error) => sendResponse({ error: error?.message ?? String(error) }));
+  const handler = handlers[message.type];
+  if (!handler) return false;
+  handler(message).then(sendResponse, (error) => sendResponse({ error: error?.message ?? String(error) }));
   return true;
 });
 
@@ -53,6 +55,8 @@ async function start({ streamId, sessionId }) {
     chunkIndex: 0,
     chunkStart: 0,
     chunkVideo: await askVideoTime(),
+    videoAsks: 0,
+    paused: false,
     queue: Promise.resolve(),
     stats: { sent: 0, done: 0, skipped: 0, failed: 0, lastText: "", error: null },
   };
@@ -72,15 +76,39 @@ async function stop() {
   if (!r) return { ok: true };
   recording = null;
   r.capture.port.onmessage = null;
-  if (r.frames / r.sampleRate >= MIN_FINAL_CHUNK_SECONDS) emit(r, r.blocks.length);
+  flush(r);
   r.stream.getTracks().forEach((track) => track.stop());
   await r.context.close();
   await r.queue; // let the last chunks finish transcribing
   return { ok: true, sessionId: r.sessionId };
 }
 
+/**
+ * Ends the chunk and drops the audio until resume(). The capture stays open, so the tab keeps
+ * playing through the AudioContext, and resuming needs no new stream ID from a click in the popup.
+ */
+async function pause() {
+  const r = recording;
+  if (!r) throw new Error("Not capturing a tab");
+  if (r.paused) return { ok: true };
+  r.paused = true;
+  flush(r);
+  return { ok: true };
+}
+
+async function resume() {
+  const r = recording;
+  if (!r) throw new Error("Not capturing a tab");
+  if (!r.paused) return { ok: true };
+  // The video may have moved while paused, so the next chunk asks where it is now.
+  r.chunkVideo = null;
+  askChunkVideo(r, 0);
+  r.paused = false;
+  return { ok: true };
+}
+
 function onBlock(r, block) {
-  if (recording !== r) return;
+  if (recording !== r || r.paused) return;
   r.blocks.push(block);
   r.levels.push(rms(block));
   r.frames += block.length;
@@ -102,6 +130,21 @@ function quietestCut(r) {
   return best;
 }
 
+/**
+ * Ends the chunk with everything buffered. Under 2 seconds isn't worth transcribing, but it still
+ * counts as listening time.
+ */
+function flush(r) {
+  if (r.frames / r.sampleRate >= MIN_FINAL_CHUNK_SECONDS) {
+    emit(r, r.blocks.length);
+    return;
+  }
+  r.chunkStart += r.frames / r.sampleRate;
+  r.blocks = [];
+  r.levels = [];
+  r.frames = 0;
+}
+
 /** Sends blocks[0, end) as one chunk and keeps the rest for the next one. */
 function emit(r, end) {
   const head = r.blocks.slice(0, end);
@@ -119,14 +162,7 @@ function emit(r, end) {
   r.chunkStart += meta.duration;
   r.chunkVideo = null;
 
-  if (recording === r) {
-    // The video is now at the end of the carried-over audio; step back to where the next chunk starts.
-    const carried = r.frames / r.sampleRate;
-    askVideoTime().then((video) => {
-      if (video)
-        r.chunkVideo = { ...video, currentTime: Math.max(0, video.currentTime - carried * video.playbackRate) };
-    });
-  }
+  if (recording === r && !r.paused) askChunkVideo(r, r.frames / r.sampleRate);
 
   const samples = concat(head, headFrames);
   r.stats.sent++;
@@ -182,6 +218,19 @@ async function upload(r, samples, meta) {
 
 function report(r) {
   toBackground({ type: "progress", sessionId: r.sessionId, ...r.stats });
+}
+
+/**
+ * Asks where the video is for the next chunk. It's now at the end of the `carried` seconds of
+ * buffered audio, so step back to where the chunk starts.
+ */
+function askChunkVideo(r, carried) {
+  // An answer that arrives after a newer ask, from a resume, is out of date.
+  const ask = ++r.videoAsks;
+  askVideoTime().then((video) => {
+    if (video && ask === r.videoAsks)
+      r.chunkVideo = { ...video, currentTime: Math.max(0, video.currentTime - carried * video.playbackRate) };
+  });
 }
 
 async function askVideoTime() {
