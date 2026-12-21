@@ -45,6 +45,8 @@ export interface SessionStore {
   addQuiz(session: Session, quiz: Quiz): void;
   addAnswer(session: Session, answer: Answer): void;
   deleteQuestion(session: Session, questionId: string): void;
+  /** Deletes the lecture's rows: its transcript, every quiz written for it and the answers to them. */
+  deleteSession(session: Session): void;
   counts(): { lectures: number; quizzes: number; answers: number };
 }
 

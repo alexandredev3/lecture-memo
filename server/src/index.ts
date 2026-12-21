@@ -43,7 +43,7 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 const MAX_RESPONSE_CHARS = 10_000;
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${config.port}`, `localhost:${config.port}`]);
 const quizzesInFlight = new Map<string, Promise<Quiz>>();
-let chunksInFlight = 0;
+const chunksInFlight = new Map<string, number>();
 let sortingSubjects: Promise<{ sorted: number }> | null = null;
 
 function send(res: http.ServerResponse, status: number, body: unknown): void {
@@ -88,11 +88,13 @@ function requireSession(id: string): Session {
 async function handleChunk(session: Session, req: http.IncomingMessage, params: URLSearchParams) {
   const index = numberParam(params, "index");
   if (index === null || !Number.isInteger(index)) throw new HttpError(400, "index must be a whole number");
-  chunksInFlight++;
+  chunksInFlight.set(session.id, (chunksInFlight.get(session.id) ?? 0) + 1);
   try {
     return await transcribeChunk(session, index, await readBody(req), params);
   } finally {
-    chunksInFlight--;
+    const left = (chunksInFlight.get(session.id) ?? 1) - 1;
+    if (left > 0) chunksInFlight.set(session.id, left);
+    else chunksInFlight.delete(session.id);
   }
 }
 
@@ -188,6 +190,15 @@ function handleDeleteQuestion(session: Session, questionId: string, params: URLS
   return { ok: true };
 }
 
+function handleDeleteSession(session: Session) {
+  if (quizzesInFlight.has(session.id))
+    throw new HttpError(409, "Claude is still writing questions for this lecture. Delete it once they're done.");
+  if (chunksInFlight.has(session.id))
+    throw new HttpError(409, "This lecture is still being transcribed. Stop recording it first.");
+  store().deleteSession(session);
+  return { ok: true };
+}
+
 function handleSubject(session: Session, body: Record<string, unknown>) {
   if (body.subject !== null && typeof body.subject !== "string")
     throw new HttpError(400, "subject must be text or null");
@@ -266,7 +277,7 @@ function refuseSwitchWhileWriting(): void {
   if (quizzesInFlight.size > 0) throw new HttpError(409, "Claude is still writing a quiz. Switch once it's done.");
   if (sortingSubjects)
     throw new HttpError(409, "Claude is still sorting lectures into subjects. Switch once it's done.");
-  if (chunksInFlight > 0) throw new HttpError(409, "A chunk of audio is still being transcribed. Try again.");
+  if (chunksInFlight.size > 0) throw new HttpError(409, "A chunk of audio is still being transcribed. Try again.");
 }
 
 async function routeDatabase(method: string, action: string | undefined, req: http.IncomingMessage) {
@@ -364,6 +375,9 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
 
   if (parts.length === 2 && method === "GET") {
     return send(res, 200, { ...session, summary: summarize(session), transcript: transcriptLines(session) });
+  }
+  if (parts.length === 2 && method === "DELETE") {
+    return send(res, 200, handleDeleteSession(session));
   }
   if (parts[2] === "chunks" && method === "POST") {
     return send(res, 200, await handleChunk(session, req, url.searchParams));

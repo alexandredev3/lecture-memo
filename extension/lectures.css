@@ -145,3 +145,12 @@ button.subject.none {
   font-size: 12px;
   line-height: 18px;
 }
+
+/* The confirmation takes a line of its own under the lecture. */
+.session-list li {
+  flex-wrap: wrap;
+}
+
+.session-list .confirm-delete {
+  flex: 1 1 100%;
+}
