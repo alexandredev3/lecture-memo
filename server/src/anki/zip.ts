@@ -3,6 +3,7 @@ import zlib from "node:zlib";
 export type ZipEntry = { name: string; data: Buffer };
 
 const DEFLATE = 8;
+const UTF8_NAMES = 0x0800;
 const VERSION = 20;
 const MAX_ENTRIES = 0xffff;
 const MAX_BYTES = 0xffffffff;
@@ -14,7 +15,6 @@ function dosDateTime(date: Date): { time: number; day: number } {
   };
 }
 
-/** A zip archive of deflated files, without ZIP64: an export is far below its 4 GB and 65,535-file limits. */
 export function zip(entries: ZipEntry[], modified = new Date()): Buffer {
   if (entries.length > MAX_ENTRIES) throw new Error("Too many files for one package");
   const { time, day } = dosDateTime(modified);
@@ -31,7 +31,7 @@ export function zip(entries: ZipEntry[], modified = new Date()): Buffer {
     const header = Buffer.alloc(30);
     header.writeUInt32LE(0x04034b50, 0);
     header.writeUInt16LE(VERSION, 4);
-    header.writeUInt16LE(0x0800, 6); // file names are UTF-8
+    header.writeUInt16LE(UTF8_NAMES, 6);
     header.writeUInt16LE(DEFLATE, 8);
     header.writeUInt16LE(time, 10);
     header.writeUInt16LE(day, 12);
@@ -46,7 +46,7 @@ export function zip(entries: ZipEntry[], modified = new Date()): Buffer {
     entry.writeUInt32LE(0x02014b50, 0);
     entry.writeUInt16LE(VERSION, 4);
     entry.writeUInt16LE(VERSION, 6);
-    entry.writeUInt16LE(0x0800, 8);
+    entry.writeUInt16LE(UTF8_NAMES, 8);
     entry.writeUInt16LE(DEFLATE, 10);
     entry.writeUInt16LE(time, 12);
     entry.writeUInt16LE(day, 14);

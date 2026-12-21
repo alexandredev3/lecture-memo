@@ -14,11 +14,6 @@ function save(blob, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
-/**
- * Saves an Anki package with these lectures' questions, one deck per subject. The server writes
- * the package. The graphs are drawn here, where the code that draws them lives, and go in as pictures.
- * Returns what went in it: the file name, the number of cards and the decks.
- */
 export async function exportToAnki(sessionIds, onProgress = () => {}) {
   const plan = await postJson("/anki/plan", { sessions: sessionIds });
   if (plan.cards === 0) throw new Error("These lectures have no questions to export yet.");
@@ -30,7 +25,6 @@ export async function exportToAnki(sessionIds, onProgress = () => {}) {
       const picture = await graphPicture(graph);
       if (picture) images[file] = picture;
     } catch (error) {
-      // The card still gets the graph's formulas and caption.
       console.warn(`Couldn't draw the graph for ${file}: ${error.message}`);
     }
   }

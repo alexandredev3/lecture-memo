@@ -2,7 +2,7 @@ import { config } from "../config.ts";
 import { generateJson, llm } from "../llm/index.ts";
 import { cleanSubject, transcriptLines, wordCount, type Session } from "../sessions.ts";
 import { SYSTEM_PROMPT, buildUserPrompt } from "./prompt.ts";
-import { QuizSchema, cleanQuiz, type Quiz } from "./schema.ts";
+import { QuizResponseSchema, cleanQuiz, type Quiz } from "./schema.ts";
 
 export const MIN_WORDS = 80;
 
@@ -10,10 +10,6 @@ export const quizModel = config.quiz.model ?? llm.defaultModel;
 
 export class NotEnoughTranscriptError extends Error {}
 
-/**
- * Without `requestedCount`, Claude picks the number of questions from how much the lecture teaches.
- * It also names the lecture's subject, reusing one of `subjects` when it fits.
- */
 export async function generateQuiz(
   session: Session,
   { requestedCount, subjects = [] }: { requestedCount?: number; subjects?: string[] } = {},
@@ -26,10 +22,10 @@ export async function generateQuiz(
     );
   }
 
-  const content = await generateJson({
+  const { subject, ...content } = await generateJson({
     system: SYSTEM_PROMPT,
     prompt: buildUserPrompt({ title: session.title, url: session.url, lines, count: requestedCount, subjects }),
-    schema: QuizSchema,
+    schema: QuizResponseSchema,
     model: quizModel,
     effort: config.quiz.effort,
   });
@@ -42,5 +38,5 @@ export async function generateQuiz(
     model: quizModel,
     transcriptWords: words,
   };
-  return { quiz, subject: cleanSubject(content.subject, subjects) };
+  return { quiz, subject: cleanSubject(subject, subjects) };
 }

@@ -20,7 +20,6 @@ export const FIELDS = [
 
 export type Fields = Record<(typeof FIELDS)[number], string>;
 
-// The choices stay folded until asked for, so you recall the answer before you recognize it.
 const FRONT = `<div class="lm">
 <div class="lm-question">{{Question}}</div>
 {{#Choices}}
@@ -28,7 +27,6 @@ const FRONT = `<div class="lm">
 {{/Choices}}
 </div>`;
 
-// Students judge their own answers too kindly, so the key points come with the rule from the quiz.
 const BACK = `<div class="lm">
 <div class="lm-question">{{Question}}</div>
 <hr id="answer">
@@ -55,7 +53,6 @@ const BACK = `<div class="lm">
 {{/Lecture}}
 </div>`;
 
-// No text or background color, so Anki's light and night modes both apply.
 const CSS = `.card {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 18px;
@@ -145,7 +142,6 @@ const LATEX_PRE = `\\documentclass[12pt]{article}
 \\begin{document}
 `;
 
-/** The note type as Anki's collection format stores it, with `deckId` as the deck new cards go to. */
 export function noteType(deckId: number) {
   return {
     id: NOTE_TYPE_ID,

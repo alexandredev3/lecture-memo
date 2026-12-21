@@ -1,13 +1,17 @@
 import crypto from "node:crypto";
 import { formatTime } from "../quiz/prompt.ts";
 import type { Graph, Idea, Question, Quiz } from "../quiz/schema.ts";
-import type { Session } from "../sessions.ts";
+import { deckOf, type Session } from "../sessions.ts";
 import type { Fields } from "./note-type.ts";
 
-/** The deck for lectures that have no subject yet. */
-export const UNSORTED_DECK = "Lecture Memo";
-
 export type GraphImage = { png: Buffer; alt: string };
+
+export type HexColor = string & { readonly brand: "HexColor" };
+
+export const hexColor = (value: unknown): HexColor | null =>
+  typeof value === "string" && /^#[0-9a-f]{3,8}$/i.test(value) ? (value as HexColor) : null;
+
+export type Palette = Array<HexColor | null>;
 
 export type AnkiNote = {
   guid: string;
@@ -20,7 +24,6 @@ export type AnkiNote = {
 
 type Exported = { session: Session; quiz: Quiz };
 
-/** Lectures with questions, oldest first, so new cards come up in the order they were taught. */
 function exported(sessions: Session[]): Exported[] {
   return sessions
     .flatMap((session) => (session.quiz ? [{ session, quiz: session.quiz }] : []))
@@ -29,12 +32,7 @@ function exported(sessions: Session[]): Exported[] {
 
 const hash = (...parts: string[]) => crypto.createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 16);
 
-export const deckOf = (session: Session) => session.subject ?? UNSORTED_DECK;
-
-/**
- * The same question always gets the same id, so exporting it again doesn't make a second card.
- * A new set of questions gets new ids, since its q1 is a different question.
- */
+/** The same question always gets the same id, so exporting it again doesn't make a second card. */
 const noteGuid = (session: Session, quiz: Quiz, question: Question) =>
   `lecture-memo-${hash(session.id, quiz.generatedAt, question.id)}`;
 
@@ -47,7 +45,6 @@ function graphIdeas(quiz: Quiz, question: Question): Array<Idea & { graph: Graph
   );
 }
 
-/** The graphs the cards show, each under the file name its picture is saved as in Anki. */
 export function graphsToDraw(sessions: Session[]): Array<{ file: string; graph: Graph }> {
   const graphs = new Map<string, Graph>();
   for (const { session, quiz } of exported(sessions)) {
@@ -70,7 +67,7 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** Quiz text as card HTML. Formulas stay between \( and \), which Anki renders with MathJax. */
+/** Formulas stay between \( and \), which Anki renders with MathJax. */
 const html = (text: string) => escapeHtml(text.trim()).replace(/\r?\n/g, "<br>");
 
 const list = (items: string[], className = "") =>
@@ -85,7 +82,6 @@ function shuffle<T>(items: T[]): T[] {
   return copy;
 }
 
-/** YouTube links carry the time. Other sites open at the start, with the time written next to the link. */
 function linkAt(href: string, seconds: number): string | null {
   let url: URL;
   try {
@@ -107,10 +103,10 @@ function lectureField(session: Session, quiz: Quiz, question: Question): string 
   return `Taught at ${formatTime(question.timestamp_seconds)} in ${lecture}`;
 }
 
-function graphHtml(graph: Graph, image: GraphImage | undefined, file: string, palette: string[]): string {
+function graphHtml(graph: Graph, image: GraphImage | undefined, file: string, palette: Palette): string {
   const picture = image ? `<img src="${file}" alt="${escapeHtml(image.alt)}">` : "";
   const legend = graph.curves.map((curve, index) => {
-    const color = graph.curves.length > 1 ? palette[index] : undefined;
+    const color = graph.curves.length > 1 ? palette[index] : null;
     const swatch = color ? `<span class="lm-swatch" style="background: ${color}"></span>` : "";
     return `<li>${swatch}${html(`\\(${curve.label || "y"} = ${curve.latex}\\)`)}</li>`;
   });
@@ -122,7 +118,7 @@ function fields(
   { session, quiz }: Exported,
   question: Question,
   images: Map<string, GraphImage>,
-  palette: string[],
+  palette: Palette,
 ): Fields {
   const multipleChoice = question.kind === "multiple_choice";
   const choices = [question.answer, ...question.wrong_choices.map((choice) => choice.text)];
@@ -146,7 +142,7 @@ function fields(
   };
 }
 
-/** Anki tags can't hold spaces. A tag per lecture finds its cards inside the subject's deck. */
+/** Anki tags can't hold spaces. */
 function lectureTag(session: Session, quiz: Quiz): string {
   const name = (quiz.title || session.title)
     .normalize("NFC")
@@ -156,7 +152,7 @@ function lectureTag(session: Session, quiz: Quiz): string {
   return `lecture-memo::${name || session.id}`;
 }
 
-export function ankiNotes(sessions: Session[], images: Map<string, GraphImage>, palette: string[]): AnkiNote[] {
+export function ankiNotes(sessions: Session[], images: Map<string, GraphImage>, palette: Palette): AnkiNote[] {
   return exported(sessions).flatMap((lecture) => {
     const { session, quiz } = lecture;
     const modified = Math.floor(Date.parse(quiz.generatedAt) / 1000);

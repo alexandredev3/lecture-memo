@@ -1,4 +1,3 @@
-/* .light-theme keeps the light colors in dark mode too, for the graph pictures exported to Anki. */
 :root,
 .light-theme {
   --bg: #f6f6f3;

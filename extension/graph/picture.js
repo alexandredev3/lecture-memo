@@ -1,5 +1,5 @@
 import { svg } from "./dom.js";
-import { CURVE_COLORS, compileCurves } from "./figure.js";
+import { CURVE_PROPERTIES, compileCurves } from "./figure.js";
 import { drawPlot } from "./plot.js";
 
 const WIDTH = 600;
@@ -39,11 +39,9 @@ function pictureHost() {
   return host;
 }
 
-/** The curve colors the pictures use, by curve, for the legend that goes next to them. */
 export function curvePalette() {
   const style = getComputedStyle(pictureHost());
-  // "var(--plot-1)" names the custom property "--plot-1".
-  return CURVE_COLORS.map((color) => style.getPropertyValue(color.slice(4, -1)).trim());
+  return CURVE_PROPERTIES.map((name) => style.getPropertyValue(name).trim());
 }
 
 function inlineStyles(root) {
@@ -83,10 +81,6 @@ async function rasterize(markup, width, height, background) {
   }
 }
 
-/**
- * Draws the graph on a canvas and returns it as a base64 PNG, with the text a screen reader
- * would read for it. Returns null when none of its curves can be drawn.
- */
 export async function graphPicture(graph) {
   const curves = compileCurves(graph).filter((curve) => curve.fn);
   if (curves.length === 0) return null;

@@ -22,7 +22,6 @@ export type Session = {
   /** "auto" or a language code chosen in the popup. */
   language: string;
   detectedLanguage: string | null;
-  /** The subject the lecture belongs to, which names its deck in Anki. Null until Claude or the student picks one. */
   subject: string | null;
   chunks: Chunk[];
   quiz: Quiz | null;
@@ -119,12 +118,16 @@ export function summarize(session: Session) {
     listenedSeconds: Math.round(listenedSeconds(session)),
     words: wordCount(session),
     subject: session.subject,
+    deck: deckOf(session),
     hasQuiz: session.quiz !== null,
     questions: session.quiz?.questions.length ?? 0,
   };
 }
 
 const MAX_SUBJECT_CHARS = 80;
+const UNSORTED_DECK = "Lecture Memo";
+
+export const deckOf = (session: Session) => session.subject ?? UNSORTED_DECK;
 
 /**
  * A subject as an Anki deck name: "::" separates a deck from its parent, so the parts are trimmed
@@ -145,7 +148,6 @@ export function cleanSubject(text: string, existing: string[] = []): string | nu
   return existing.find((known) => known.toLowerCase() === subject.toLowerCase()) ?? subject;
 }
 
-/** The subjects lectures already have, most used first. */
 export function subjectsInUse(sessions: Session[]): string[] {
   const counts = new Map<string, number>();
   for (const session of sessions) {

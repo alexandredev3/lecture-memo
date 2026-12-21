@@ -1,8 +1,7 @@
 import type { Question } from "./quiz/schema.ts";
 import type { Session } from "./sessions.ts";
 
-/** Lowercase without accents, so "celula" finds "Célula" in a lecture given in Portuguese. */
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const lowercaseWithoutAccents = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function questionText(question: Question): string {
   return [
@@ -16,15 +15,11 @@ function questionText(question: Question): string {
 
 export type SearchResult = { session: Session; matchingQuestions: number };
 
-/**
- * Lectures whose title, subject, ideas or questions contain every word of the query, in the
- * order given, with how many of their questions contain every word on their own.
- */
 export function searchSessions(sessions: Session[], query: string): SearchResult[] {
-  const words = fold(query).split(/\s+/).filter(Boolean);
+  const words = lowercaseWithoutAccents(query).split(/\s+/).filter(Boolean);
   const hasEveryWord = (text: string) => {
-    const folded = fold(text);
-    return words.every((word) => folded.includes(word));
+    const searched = lowercaseWithoutAccents(text);
+    return words.every((word) => searched.includes(word));
   };
 
   const results: SearchResult[] = [];

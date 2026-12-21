@@ -6,7 +6,6 @@ function dateText(session) {
 
 const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-/** `details` are text or elements, shown in one line separated by dots. */
 function sessionRow(session, details, label, onClick) {
   const li = document.createElement("li");
   const info = document.createElement("div");
@@ -27,10 +26,7 @@ function sessionRow(session, details, label, onClick) {
   return li;
 }
 
-/**
- * A row for each lecture with a transcript. `subject(session)` returns what to show for its
- * subject, its name by default. `open(session)` runs in the click, so it can still open a side panel.
- */
+/** `open(session)` runs in the click, so it can still open a side panel. */
 export function lectureRows(sessions, open, { limit = Infinity, subject = (session) => session.subject } = {}) {
   return sessions
     .filter((s) => s.words > 0)

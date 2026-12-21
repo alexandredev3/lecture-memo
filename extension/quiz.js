@@ -509,7 +509,6 @@ function summaryDetails() {
   return children;
 }
 
-/** The old set and its answers stay in the database, and cards exported from it stay in Anki. */
 async function regenerate() {
   if (
     session.quiz?.answers.length > 0 &&

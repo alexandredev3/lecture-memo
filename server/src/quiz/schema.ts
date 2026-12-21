@@ -94,15 +94,18 @@ export const QuestionSchema = z.object({
 export const QuizSchema = z.object({
   title: z.string().describe("A short title for the lecture."),
   language: z.string().describe("The language the questions are written in, e.g. English."),
+  ideas: z
+    .array(IdeaSchema)
+    .describe("Every distinct idea the lecture teaches, in the order they come up. Written before the questions."),
+  questions: z.array(QuestionSchema),
+});
+
+export const QuizResponseSchema = QuizSchema.extend({
   subject: z
     .string()
     .describe(
       "The broad subject the lecture belongs to, as a school or university department names it: Biology, Mathematics, Chemistry.",
     ),
-  ideas: z
-    .array(IdeaSchema)
-    .describe("Every distinct idea the lecture teaches, in the order they come up. Written before the questions."),
-  questions: z.array(QuestionSchema),
 });
 
 export type Graph = z.infer<typeof GraphSchema>;
@@ -113,7 +116,6 @@ type QuestionContent = z.infer<typeof QuestionSchema>;
 /** A question as saved. `id` is its place in the quiz ("q1", "q2", …), which answers refer to. */
 export type Question = QuestionContent & { id: string };
 
-/** One graded answer. */
 export type Answer = {
   question_id: string;
   correct: boolean;
@@ -122,10 +124,8 @@ export type Answer = {
   covered_key_elements?: string[];
 };
 
-/** The subject isn't kept with the quiz: it belongs to the lecture, where the student can change it. */
-export type Quiz = Omit<QuizContent, "questions" | "subject"> & {
+export type Quiz = Omit<QuizContent, "questions"> & {
   questions: Question[];
-  /** Every answer given to these questions, oldest first. */
   answers: Answer[];
   /** Takeaways listed separately from the ideas, in quizzes written before ideas existed. */
   key_points?: string[];
@@ -212,7 +212,6 @@ function cleanQuestion(q: QuestionContent, index: number, ideas: Idea[]): Questi
   const known = new Set(ideas.map((idea) => idea.id));
   let ideaIds = [...new Set(q.idea_ids.map((id) => id.trim()))].filter((id) => known.has(id));
   if (ideaIds.length === 0) {
-    // Tie the question to the idea taught just before it, so it still shows that idea's graph.
     const nearest = ideas.findLast((idea) => idea.timestamp_seconds <= q.timestamp_seconds) ?? ideas[0];
     if (nearest) ideaIds = [nearest.id];
   }
@@ -254,7 +253,6 @@ export function cleanQuiz(
     .map((q, index) => cleanQuestion(q, index, ideas));
   if (ideas.length > 0) return { title: content.title, language: content.language, ideas, questions };
 
-  // Without an idea list, each question stands for its own idea and there are no key ideas to show.
   return {
     title: content.title,
     language: content.language,

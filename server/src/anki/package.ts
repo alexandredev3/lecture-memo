@@ -153,9 +153,8 @@ function writeCollection(database: DatabaseSync, notes: AnkiNote[]): void {
 }
 
 /**
- * An .apkg file: a zip holding the collection, a `media` file that maps numbered entries to file
- * names, and the media files under those numbers. Importing it adds the cards to the decks named
- * after their subjects, creating the decks Anki doesn't have yet.
+ * Anki's .apkg layout: a zip of the collection, a `media` file mapping numbered entries to file
+ * names, and the files under those numbers.
  */
 export function ankiPackage(notes: AnkiNote[], media: Map<string, Buffer>): Buffer {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "lecture-memo-anki-"));

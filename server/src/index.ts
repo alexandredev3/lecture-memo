@@ -1,6 +1,6 @@
 import http from "node:http";
 import path from "node:path";
-import { exportPackage, exportPlan, graphFiles, type GraphImage } from "./anki/index.ts";
+import { exportPackage, exportPlan, graphFiles, hexColor, type GraphImage, type Palette } from "./anki/index.ts";
 import { config } from "./config.ts";
 import {
   DatabaseFileError,
@@ -38,7 +38,6 @@ class HttpError extends Error {
 }
 
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
-// An export of a whole course carries a picture of every graph in it.
 const MAX_EXPORT_BODY_BYTES = 200 * 1024 * 1024;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const MAX_RESPONSE_CHARS = 10_000;
@@ -129,7 +128,6 @@ async function handleQuiz(session: Session, body: Record<string, unknown>): Prom
   const subjects = subjectsInUse(store().list());
   const job = generateQuiz(session, { requestedCount: count, subjects }).then(({ quiz, subject }) => {
     store().addQuiz(session, quiz);
-    // A subject the student picked, or one from an earlier set of questions, stays.
     if (session.subject === null && subject !== null) store().setSubject(session, subject);
     return quiz;
   });
@@ -192,7 +190,6 @@ function handleSubject(session: Session, body: Record<string, unknown>) {
   return summarize(session);
 }
 
-/** Lectures with questions but no subject get one from Claude, in a single call for all of them. */
 function sortSubjects(): Promise<{ sorted: number }> {
   if (sortingSubjects) return sortingSubjects;
   const sessions = store().list();
@@ -236,10 +233,8 @@ function graphImages(body: Record<string, unknown>, expected: Set<string>): Map<
   return images;
 }
 
-/** Curve colors by position. Anything but a hex color is left out, since it goes into the cards' HTML. */
-function palette(body: Record<string, unknown>): string[] {
-  if (!Array.isArray(body.palette)) return [];
-  return body.palette.map((color) => (typeof color === "string" && /^#[0-9a-f]{3,8}$/i.test(color) ? color : ""));
+function palette(body: Record<string, unknown>): Palette {
+  return Array.isArray(body.palette) ? body.palette.map(hexColor) : [];
 }
 
 async function routeAnki(action: string | undefined, req: http.IncomingMessage, res: http.ServerResponse) {

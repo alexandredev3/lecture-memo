@@ -11,12 +11,8 @@ const panelTab = panelView ? params.get("tab") : null;
 const ALL = "all";
 const NO_SUBJECT = "none";
 const SEARCH_DELAY_MS = 200;
-// Lectures without a subject export to the deck the server names this.
-const UNSORTED_DECK = "Lecture Memo";
 
-/** Every lecture with a transcript. */
 let lectures = [];
-/** The lectures the search found, with how many of their questions match, or null without a search. */
 let found = null;
 let searchTimer = null;
 let searchCount = 0;
@@ -74,11 +70,12 @@ function renderSubjectFilter() {
 }
 
 function renderUnsorted() {
-  const unsorted = lectures.filter((s) => s.hasQuiz && !s.subject).length;
-  $("unsorted").hidden = unsorted === 0;
+  const unsorted = lectures.filter((s) => s.hasQuiz && !s.subject);
+  $("unsorted").hidden = unsorted.length === 0;
+  if (unsorted.length === 0) return;
   $("unsorted-text").textContent =
-    `${plural(unsorted, "lecture has", "lectures have")} questions but no subject yet, ` +
-    `so their cards would go to a deck called ${UNSORTED_DECK}.`;
+    `${plural(unsorted.length, "lecture has", "lectures have")} questions but no subject yet, ` +
+    `so their cards would go to a deck called ${unsorted[0].deck}.`;
 }
 
 function render() {
