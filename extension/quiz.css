@@ -149,6 +149,50 @@ a {
   color: var(--muted);
 }
 
+.delete-question {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.delete-question:hover:not(:disabled) {
+  color: var(--bad);
+}
+
+.confirm-delete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bad-bg);
+}
+
+.confirm-delete p {
+  margin: 0;
+  flex: 1 1 240px;
+  font-size: 13px;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+button.danger {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+button.danger:hover:not(:disabled) {
+  border-color: var(--bad);
+  opacity: 0.9;
+}
+
 .question-text {
   margin: 0 0 14px;
   font-size: 16px;

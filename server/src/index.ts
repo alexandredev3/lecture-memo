@@ -178,6 +178,16 @@ function handleAnswer(session: Session, body: Record<string, unknown>) {
   return { ok: true };
 }
 
+function handleDeleteQuestion(session: Session, questionId: string, params: URLSearchParams) {
+  const quiz = session.quiz;
+  if (!quiz) throw new HttpError(404, "This lecture has no questions yet");
+  if (params.get("quiz") !== quiz.generatedAt)
+    throw new HttpError(409, "These questions were replaced by a newer set. Reload the page.");
+  if (!quiz.questions.some((question) => question.id === questionId)) throw new HttpError(404, "No such question");
+  store().deleteQuestion(session, questionId);
+  return { ok: true };
+}
+
 function handleSubject(session: Session, body: Record<string, unknown>) {
   if (body.subject !== null && typeof body.subject !== "string")
     throw new HttpError(400, "subject must be text or null");
@@ -289,7 +299,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
   if (origin && !origin.startsWith("chrome-extension://")) throw new HttpError(403, "Origin not allowed");
   if (origin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   }
   if (req.method === "OPTIONS") {
@@ -363,6 +373,9 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
   }
   if (parts[2] === "answers" && method === "POST") {
     return send(res, 200, handleAnswer(session, await readJson(req)));
+  }
+  if (parts[2] === "questions" && parts.length === 4 && method === "DELETE") {
+    return send(res, 200, handleDeleteQuestion(session, parts[3] ?? "", url.searchParams));
   }
   if (parts[2] === "subject" && method === "POST") {
     return send(res, 200, handleSubject(session, await readJson(req)));

@@ -237,10 +237,10 @@ function showPrevious() {
   else if (shown > 0) show(shown - 1);
 }
 
-function record(index, answer) {
-  results[index] = answer.correct;
+function record(question, answer) {
+  results[questions.indexOf(question)] = answer.correct;
   renderProgress();
-  saveAnswer(questions[index], answer);
+  saveAnswer(question, answer);
   if (results.every((r) => r !== null)) allAnswered();
 }
 
@@ -256,7 +256,7 @@ function ideaGraphs(question) {
     .map((idea) => graphFigure(idea.graph));
 }
 
-function multipleChoice(question, index) {
+function multipleChoice(question) {
   const feedback = el("div", { class: "feedback", hidden: true });
   const options = shuffle([{ text: question.answer, why_wrong: "" }, ...question.wrong_choices]);
   const buttons = options.map((option) => {
@@ -289,7 +289,7 @@ function multipleChoice(question, index) {
       questionSource(question.timestamp_seconds),
     );
     feedback.hidden = false;
-    record(index, { correct, response: picked.text });
+    record(question, { correct, response: picked.text });
   }
 
   return [choices, feedback];
@@ -299,7 +299,7 @@ function multipleChoice(question, index) {
  * The model answer's key points as a checklist. Students judge a whole answer too kindly; ticking
  * each point they covered is more honest, and it only counts as right if they covered them all.
  */
-function checklist(question, index, readWrittenAnswer) {
+function checklist(question, readWrittenAnswer) {
   const boxes = question.key_elements.map((point) => {
     const box = el("input", { type: "checkbox" });
     return { box, item: el("label", { class: "check" }, box, el("span", {}, ...mathText(point))) };
@@ -316,7 +316,7 @@ function checklist(question, index, readWrittenAnswer) {
     verdict.textContent = correct ? "You covered every point." : `You covered ${covered} of ${boxes.length} points.`;
     verdict.hidden = false;
     const ticked = question.key_elements.filter((_, i) => boxes[i].box.checked);
-    record(index, { correct, response: readWrittenAnswer(), covered_key_elements: ticked });
+    record(question, { correct, response: readWrittenAnswer(), covered_key_elements: ticked });
   }
 
   return [
@@ -328,19 +328,19 @@ function checklist(question, index, readWrittenAnswer) {
 }
 
 /** For questions without key points, written before the checklist existed. */
-function selfGrade(index, readWrittenAnswer) {
+function selfGrade(question, readWrittenAnswer) {
   const gotIt = el("button", { onclick: () => grade(true) }, "I got it");
   const missed = el("button", { onclick: () => grade(false) }, "I missed it");
   function grade(correct) {
     gotIt.disabled = true;
     missed.disabled = true;
     (correct ? gotIt : missed).classList.add(correct ? "picked-good" : "picked-bad");
-    record(index, { correct, response: readWrittenAnswer() });
+    record(question, { correct, response: readWrittenAnswer() });
   }
   return el("div", { class: "grade" }, el("span", { class: "muted" }, "How did you do?"), gotIt, missed);
 }
 
-function shortAnswer(question, index) {
+function shortAnswer(question) {
   const input = el("textarea", { rows: "3", placeholder: "Answer in your own words first, then check." });
   const feedback = el("div", { class: "feedback", hidden: true });
   const reveal = el("button", { class: "primary", onclick: show }, "Show answer");
@@ -352,12 +352,12 @@ function shortAnswer(question, index) {
     feedback.replaceChildren(
       el("p", { class: "label" }, "Model answer"),
       el("p", {}, ...mathText(question.answer)),
-      ...(hasChecklist ? checklist(question, index, readWrittenAnswer) : []),
+      ...(hasChecklist ? checklist(question, readWrittenAnswer) : []),
       el("p", { class: "label" }, "Why"),
       el("p", {}, ...mathText(question.explanation)),
       ...ideaGraphs(question),
       questionSource(question.timestamp_seconds),
-      hasChecklist ? null : selfGrade(index, readWrittenAnswer),
+      hasChecklist ? null : selfGrade(question, readWrittenAnswer),
     );
     feedback.hidden = false;
   }
@@ -365,38 +365,111 @@ function shortAnswer(question, index) {
   return [input, reveal, feedback];
 }
 
-function renderQuiz() {
-  questions = session.quiz.questions;
-  results = questions.map(() => null);
-  renderHeader();
-  setStatus(null);
-  $("summary").hidden = true;
-  $("progress").hidden = false;
+function questionLabel(question, index) {
+  return `Question ${index + 1} · ${question.kind === "multiple_choice" ? "Multiple choice" : "Short answer"}`;
+}
 
-  $("questions").replaceChildren(
-    ...questions.map((question, index) =>
-      el(
-        "li",
-        { class: "card" },
-        el(
-          "div",
-          { class: "question-head" },
-          el(
-            "span",
-            {},
-            `Question ${index + 1} · ${question.kind === "multiple_choice" ? "Multiple choice" : "Short answer"}`,
-          ),
-        ),
-        el("p", { class: "question-text" }, ...mathText(question.question)),
-        ...(question.kind === "multiple_choice" ? multipleChoice(question, index) : shortAnswer(question, index)),
-      ),
+/** Delete in the question's head, and the confirmation it opens in the card. */
+function deleteControls(question) {
+  const ask = el("button", { class: "link delete-question", onclick: open }, "Delete");
+  const remove = el("button", { class: "danger", onclick: confirmDelete }, "Delete question");
+  const cancel = el("button", { onclick: close }, "Cancel");
+  const confirmation = el(
+    "div",
+    {
+      class: "confirm-delete",
+      role: "group",
+      "aria-label": "Delete this question?",
+      hidden: true,
+      onkeydown: (event) => {
+        if (event.key === "Escape" && !cancel.disabled) close();
+      },
+    },
+    el(
+      "p",
+      {},
+      "Delete this question and your answers to it? This can't be undone. If you exported it to Anki, its card stays there.",
     ),
+    el("div", { class: "confirm-actions" }, remove, cancel),
   );
 
-  if (!panelView) {
-    renderProgress();
+  function open() {
+    ask.hidden = true;
+    confirmation.hidden = false;
+    cancel.focus();
+  }
+
+  function close() {
+    confirmation.hidden = true;
+    ask.hidden = false;
+    ask.focus();
+  }
+
+  async function confirmDelete() {
+    remove.disabled = true;
+    cancel.disabled = true;
+    remove.textContent = "Deleting…";
+    const query = new URLSearchParams({ quiz: session.quiz.generatedAt });
+    try {
+      await api(`/sessions/${encodeURIComponent(sessionId)}/questions/${encodeURIComponent(question.id)}?${query}`, {
+        method: "DELETE",
+      });
+    } catch (error) {
+      remove.disabled = false;
+      cancel.disabled = false;
+      remove.textContent = "Delete question";
+      toast(`Couldn't delete the question. ${error.message}`);
+      return;
+    }
+    removeQuestion(question);
+  }
+
+  return { ask, confirmation };
+}
+
+/** Takes the card out without redrawing the others, so answers in progress stay as they are. */
+function removeQuestion(question) {
+  const index = questions.indexOf(question);
+  // A new set of questions may have replaced this one while the request was out.
+  if (index === -1) return;
+  $("questions").children[index].remove();
+  results.splice(index, 1);
+  questions = questions.filter((q) => q !== question);
+  session.quiz.questions = questions;
+  session.quiz.answers = session.quiz.answers.filter((answer) => answer.question_id !== question.id);
+  renderHeader();
+  toast("Deleted the question.");
+  if (questions.length === 0) {
+    showNoQuestions();
     return;
   }
+  [...$("questions").children].forEach((card, i) => {
+    card.querySelector(".question-label").textContent = questionLabel(questions[i], i);
+  });
+  if (panelView) {
+    renderSteps();
+    show(Math.min(index, questions.length - 1));
+    return;
+  }
+  renderProgress();
+  if (results.every((r) => r !== null)) allAnswered();
+}
+
+function showNoQuestions() {
+  $("progress").hidden = true;
+  $("summary").hidden = true;
+  $("pager").hidden = true;
+  setStatus(
+    el(
+      "div",
+      {},
+      el("p", {}, "This lecture has no questions left."),
+      el("p", {}, el("button", { class: "primary", onclick: generate }, "Write new questions")),
+    ),
+  );
+}
+
+function renderSteps() {
   $("steps").replaceChildren(
     ...questions.map((_, i) =>
       el("button", {
@@ -407,6 +480,43 @@ function renderQuiz() {
       }),
     ),
   );
+}
+
+function renderQuiz() {
+  questions = session.quiz.questions;
+  results = questions.map(() => null);
+  renderHeader();
+  setStatus(null);
+  $("summary").hidden = true;
+  $("questions").replaceChildren(
+    ...questions.map((question, index) => {
+      const { ask, confirmation } = deleteControls(question);
+      return el(
+        "li",
+        { class: "card" },
+        el(
+          "div",
+          { class: "question-head" },
+          el("span", { class: "question-label" }, questionLabel(question, index)),
+          ask,
+        ),
+        confirmation,
+        el("p", { class: "question-text" }, ...mathText(question.question)),
+        ...(question.kind === "multiple_choice" ? multipleChoice(question) : shortAnswer(question)),
+      );
+    }),
+  );
+  if (questions.length === 0) {
+    showNoQuestions();
+    return;
+  }
+  $("progress").hidden = false;
+
+  if (!panelView) {
+    renderProgress();
+    return;
+  }
+  renderSteps();
   $("steps").hidden = false;
   $("pager").hidden = false;
   show(0);
