@@ -371,7 +371,7 @@ function questionLabel(question, index) {
 
 /** Delete in the question's head, and the confirmation it opens in the card. */
 function deleteControls(question) {
-  const ask = el("button", { class: "link delete-question", onclick: open }, "Delete");
+  const ask = el("button", { class: "link delete-link", onclick: open }, "Delete");
   const remove = el("button", { class: "danger", onclick: confirmDelete }, "Delete question");
   const cancel = el("button", { onclick: close }, "Cancel");
   const confirmation = el(

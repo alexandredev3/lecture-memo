@@ -6,7 +6,7 @@ function dateText(session) {
 
 const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-function sessionRow(session, details, label, onClick) {
+function sessionRow(session, details, label, onClick, actions) {
   const li = document.createElement("li");
   const info = document.createElement("div");
   info.className = "session-info";
@@ -22,12 +22,19 @@ function sessionRow(session, details, label, onClick) {
   const button = document.createElement("button");
   button.textContent = label;
   button.addEventListener("click", onClick);
-  li.append(info, button);
+  li.append(info, ...actions, button);
   return li;
 }
 
-/** `open(session)` runs in the click, so it can still open a side panel. */
-export function lectureRows(sessions, open, { limit = Infinity, subject = (session) => session.subject } = {}) {
+/**
+ * `open(session)` runs in the click, so it can still open a side panel. `actions(session)` gives
+ * buttons to put before the lecture's own.
+ */
+export function lectureRows(
+  sessions,
+  open,
+  { limit = Infinity, subject = (session) => session.subject, actions = () => [] } = {},
+) {
   return sessions
     .filter((s) => s.words > 0)
     .slice(0, limit)
@@ -36,6 +43,6 @@ export function lectureRows(sessions, open, { limit = Infinity, subject = (sessi
       const shownSubject = subject(s);
       if (shownSubject) details.unshift(shownSubject);
       if (s.matchingQuestions) details.push(plural(s.matchingQuestions, "matching question", "matching questions"));
-      return sessionRow(s, details, s.hasQuiz ? "Quiz" : "Make quiz", () => open(s));
+      return sessionRow(s, details, s.hasQuiz ? "Quiz" : "Make quiz", () => open(s), actions(s));
     });
 }

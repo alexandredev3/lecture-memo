@@ -27,7 +27,7 @@ extension/            Chrome extension, plain JavaScript (ES modules), HTML and 
   content.js          Injected into the lecture tab: reads and sets the video position
   popup.*             Toolbar popup: start/stop, server control, recent lectures
   quiz.*              Quiz page, in the lecture tab's side panel or a tab of its own
-  lectures.*          Lectures page: every lecture, search, subjects, Export to Anki
+  lectures.*          Lectures page: every lecture, search, subjects, Delete, Export to Anki
   lecture-list.*      The lecture rows that the popup and the Lectures page both list
   anki-export.js      Export to Anki: asks the server what to export, draws the graphs, saves the .apkg
   database.*          Database page: the SQLite file in use, Show in Finder, open another file
@@ -157,6 +157,7 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs lint-staged (`lint-staged.c
 - Lectures live in one SQLite file, and only `server/src/db/` knows it. Code outside reads and writes sessions through the `SessionStore` interface in `sessions.ts`, which `store()` from `db/index.ts` returns for the database in use. It never runs SQL or imports `node:sqlite`. `db/session-store.ts` holds the queries. The one exception is `server/src/anki/package.ts`, which writes Anki's own collection format into a temporary file, never the lecture database. Each database gets its own store, which hands out one Session object per id and updates it after each write. To change the schema, append a migration to `MIGRATIONS` in `db/migrations.ts`. Never edit one that has shipped: `PRAGMA user_version` records how many have run, and users' files already have them.
 - Quizzes are stored as JSON documents in `quizzes.content`, because Claude writes each one whole and `upgradeQuiz` reads older shapes. What grows over time, chunks and answers, gets rows.
 - Keep the default rollback journal, not WAL. Users copy and move the database file, and with WAL a copy of the `.db` file alone can be missing recent changes.
+- Keep `secure_delete` on (`db/file.ts`). Deleting a lecture is how users forget it, and without it the transcript stays readable in the file's free pages.
 - The server writes only to an empty file or one whose `PRAGMA application_id` is Lecture Memo's, so it never writes into another app's database. A database chosen on the Database page is opened where it is, never copied.
 - Switching databases is refused while a chunk is being transcribed, a quiz written or lectures sorted into subjects, because those sessions belong to the database in use. The Database page also blocks it while recording.
 - The quiz zod schema lives in `server/src/quiz/schema.ts`. Fix what a schema can't express in `cleanQuiz`, and keep old saved quizzes loading through `upgradeQuiz`.

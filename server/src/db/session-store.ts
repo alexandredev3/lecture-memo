@@ -209,14 +209,27 @@ function removeQuestion(database: DatabaseSync, sessionId: string, quiz: Quiz, d
   if (Number(changes) === 0) throw new Error("The quiz this question belongs to isn't saved");
 }
 
+/**
+ * The schema cascades these deletes, but only on a connection with foreign keys on, so each table
+ * is cleared here and nothing is left behind either way.
+ */
+function removeSession(database: DatabaseSync, sessionId: string): void {
+  database.prepare("DELETE FROM answers WHERE quiz_id IN (SELECT id FROM quizzes WHERE session_id = ?)").run(sessionId);
+  database.prepare("DELETE FROM quizzes WHERE session_id = ?").run(sessionId);
+  database.prepare("DELETE FROM chunks WHERE session_id = ?").run(sessionId);
+  database.prepare("DELETE FROM sessions WHERE id = ?").run(sessionId);
+}
+
 export function sqliteSessionStore(database: DatabaseSync): SessionStore {
   const sessions = new Map<string, Session>();
 
   function save(session: Session, writeRows: () => void, updateSession: () => void): void {
     session.updatedAt = inTransaction(database, () => {
-      writeRows();
       const now = new Date().toISOString();
-      database.prepare("UPDATE sessions SET updated_at = ? WHERE id = ?").run(now, session.id);
+      // A request that found the lecture just before it was deleted must not write rows for it.
+      const { changes } = database.prepare("UPDATE sessions SET updated_at = ? WHERE id = ?").run(now, session.id);
+      if (Number(changes) === 0) throw new Error("This lecture was deleted");
+      writeRows();
       return now;
     });
     updateSession();
@@ -316,6 +329,11 @@ export function sqliteSessionStore(database: DatabaseSync): SessionStore {
         () => removeQuestion(database, session.id, kept, questionId),
         () => (session.quiz = kept),
       );
+    },
+
+    deleteSession(session: Session): void {
+      inTransaction(database, () => removeSession(database, session.id));
+      sessions.delete(session.id);
     },
 
     counts() {

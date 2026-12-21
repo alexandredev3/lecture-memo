@@ -53,7 +53,9 @@ export function openFile(file: string): DatabaseSync {
     throw new DatabaseFileError(`Couldn't open ${file}: ${error instanceof Error ? error.message : error}`);
   }
   try {
-    database.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}; PRAGMA journal_mode = DELETE;`);
+    // secure_delete zeroes what a delete removes. Otherwise a deleted lecture's transcript could stay
+    // readable in the file's free pages, and users copy and move the file.
+    database.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}; PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON;`);
     const tables = Number(database.prepare("SELECT count(*) AS n FROM sqlite_schema").get()?.n ?? 0);
     if (pragma(database, "application_id") !== APPLICATION_ID && tables > 0) {
       throw new DatabaseFileError(`${path.basename(file)} belongs to another app, so Lecture Memo won't write to it`);

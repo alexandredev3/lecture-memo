@@ -1,5 +1,5 @@
 import { exportToAnki } from "./anki-export.js";
-import { api, postJson, quizPath } from "./config.js";
+import { api, postJson, quizPath, toBackground } from "./config.js";
 import { lectureRows } from "./lecture-list.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +17,8 @@ let found = null;
 let searchTimer = null;
 let searchCount = 0;
 let exporting = false;
+/** The lecture being recorded. It can't be deleted while chunks of it are still on their way. */
+let recordingId = null;
 
 if (panelView) document.body.classList.add("panel");
 
@@ -82,7 +84,7 @@ function render() {
   const shown = shownLectures();
   const exportable = shown.filter((s) => s.hasQuiz);
   const questions = exportable.reduce((sum, s) => sum + s.questions, 0);
-  $("sessions").replaceChildren(...lectureRows(shown, openQuiz, { subject: subjectButton }));
+  $("sessions").replaceChildren(...lectureRows(shown, openQuiz, { subject: subjectButton, actions: deleteButton }));
   $("shown").textContent =
     `${plural(shown.length, "lecture", "lectures")} · ${plural(questions, "question", "questions")}`;
   $("export").disabled = exporting || questions === 0;
@@ -99,6 +101,88 @@ function replaceLecture(updated) {
   renderSubjectFilter();
   renderUnsorted();
   render();
+}
+
+function removeLecture(deleted) {
+  const kept = (s) => s.id !== deleted.id;
+  lectures = lectures.filter(kept);
+  found = found?.filter(kept) ?? null;
+  renderSubjectFilter();
+  renderUnsorted();
+  render();
+}
+
+function deleteButton(session) {
+  const recording = session.id === recordingId;
+  const button = document.createElement("button");
+  button.className = "link delete-link";
+  button.textContent = "Delete";
+  button.title = recording ? "Stop recording this lecture before you delete it" : "Delete this lecture";
+  // An export in progress has this lecture's id and would fail if it went missing.
+  button.disabled = recording || exporting;
+  button.addEventListener("click", () => {
+    button.hidden = true;
+    button.closest("li").append(deleteConfirmation(session, button));
+  });
+  return [button];
+}
+
+function deleteText(session) {
+  if (session.questions === 0) return "Delete this lecture and its transcript? This can't be undone.";
+  return (
+    `Delete this lecture, its transcript, its ${plural(session.questions, "question", "questions")} ` +
+    "and your answers? This can't be undone. Cards you exported to Anki stay there."
+  );
+}
+
+/** Asked inside the row rather than with confirm(), so it works the same in the side panel. */
+function deleteConfirmation(session, ask) {
+  const box = document.createElement("div");
+  box.className = "confirm-delete";
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "Delete this lecture?");
+  const text = document.createElement("p");
+  text.textContent = deleteText(session);
+  const remove = Object.assign(document.createElement("button"), {
+    className: "danger",
+    textContent: "Delete lecture",
+  });
+  const cancel = Object.assign(document.createElement("button"), { textContent: "Cancel" });
+  const buttons = document.createElement("div");
+  buttons.className = "confirm-actions";
+  buttons.append(remove, cancel);
+  box.append(text, buttons);
+
+  function close() {
+    box.remove();
+    ask.hidden = false;
+    ask.focus();
+  }
+
+  async function confirmDelete() {
+    remove.disabled = true;
+    cancel.disabled = true;
+    remove.textContent = "Deleting…";
+    try {
+      await api(`/sessions/${encodeURIComponent(session.id)}`, { method: "DELETE" });
+    } catch (error) {
+      remove.disabled = false;
+      cancel.disabled = false;
+      remove.textContent = "Delete lecture";
+      showStatus(`Couldn't delete the lecture. ${error.message}`, { error: true });
+      return;
+    }
+    removeLecture(session);
+    showStatus(`Deleted ${session.title || session.url || "the lecture"}.`);
+  }
+
+  remove.addEventListener("click", confirmDelete);
+  cancel.addEventListener("click", close);
+  box.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !cancel.disabled) close();
+  });
+  requestAnimationFrame(() => cancel.focus());
+  return box;
 }
 
 function subjectButton(session) {
@@ -202,6 +286,21 @@ async function exportShown() {
   }
 }
 
+/** Recording updates the state with every chunk, so the list is redrawn only when another lecture starts or stops. */
+function watchRecording() {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "session" || !changes.state) return;
+    const id = changes.state.newValue?.recording?.sessionId ?? null;
+    if (id === recordingId) return;
+    recordingId = id;
+    render();
+  });
+  return toBackground({ type: "status" }).then(
+    (state) => (recordingId = state?.recording?.sessionId ?? null),
+    () => {},
+  );
+}
+
 async function load() {
   let sessions;
   try {
@@ -226,4 +325,4 @@ $("search").addEventListener("input", () => {
 $("subject-filter").addEventListener("change", render);
 $("sort-subjects").addEventListener("click", sortSubjects);
 $("export").addEventListener("click", exportShown);
-load();
+watchRecording().then(load);
