@@ -1,5 +1,4 @@
 import type { Answer, Quiz } from "./quiz/schema.ts";
-import { reviewSummary } from "./review.ts";
 import type { Segment } from "./whisper.ts";
 
 export type Chunk = {
@@ -23,6 +22,7 @@ export type Session = {
   /** "auto" or a language code chosen in the popup. */
   language: string;
   detectedLanguage: string | null;
+  subject: string | null;
   chunks: Chunk[];
   quiz: Quiz | null;
 };
@@ -41,6 +41,7 @@ export interface SessionStore {
   list(): Session[];
   addChunk(session: Session, chunk: Chunk): void;
   saveDetectedLanguage(session: Session, language: string): void;
+  setSubject(session: Session, subject: string | null): void;
   addQuiz(session: Session, quiz: Quiz): void;
   addAnswer(session: Session, answer: Answer): void;
   counts(): { lectures: number; quizzes: number; answers: number };
@@ -116,7 +117,41 @@ export function summarize(session: Session) {
     createdAt: session.createdAt,
     listenedSeconds: Math.round(listenedSeconds(session)),
     words: wordCount(session),
+    subject: session.subject,
+    deck: deckOf(session),
     hasQuiz: session.quiz !== null,
-    review: session.quiz ? reviewSummary(session.quiz) : null,
+    questions: session.quiz?.questions.length ?? 0,
   };
+}
+
+const MAX_SUBJECT_CHARS = 80;
+const UNSORTED_DECK = "Lecture Memo";
+
+export const deckOf = (session: Session) => session.subject ?? UNSORTED_DECK;
+
+/**
+ * A subject as an Anki deck name: "::" separates a deck from its parent, so the parts are trimmed
+ * and empty ones dropped. Anki matches deck names regardless of case, so an existing subject with
+ * the same name wins and the decks don't split over capitalization.
+ */
+export function cleanSubject(text: string, existing: string[] = []): string | null {
+  const parts = text
+    .replace(/\p{Cc}/gu, "")
+    .split("::")
+    .map((part) => part.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const subject = parts
+    .join("::")
+    .slice(0, MAX_SUBJECT_CHARS)
+    .replace(/[:\s]+$/, "");
+  if (!subject) return null;
+  return existing.find((known) => known.toLowerCase() === subject.toLowerCase()) ?? subject;
+}
+
+export function subjectsInUse(sessions: Session[]): string[] {
+  const counts = new Map<string, number>();
+  for (const session of sessions) {
+    if (session.subject) counts.set(session.subject, (counts.get(session.subject) ?? 0) + 1);
+  }
+  return [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b)).map(([subject]) => subject);
 }

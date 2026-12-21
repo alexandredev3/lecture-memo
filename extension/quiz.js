@@ -5,8 +5,6 @@ import { mathText } from "./math.js";
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const sessionId = params.get("session");
-/** A review shows only the questions that are due today, and hides the choices until you've tried to recall. */
-const reviewMode = params.get("mode") === "review";
 const panelView = params.get("view") === "panel";
 const panelTab = panelView ? Number.parseInt(params.get("tab") ?? "", 10) : NaN;
 const waitForRecording = params.get("waitForRecording") === "1";
@@ -15,11 +13,8 @@ const pauseOnOpen = params.get("pause") === "1";
 if (panelView) document.body.classList.add("panel");
 
 let session = null;
-/** The questions on the page: the whole quiz, or the ones due in a review. */
 let questions = [];
 let results = [];
-/** Answers are saved one after another, so the last reply has the schedule with all of them. */
-let saving = Promise.resolve();
 let toastTimer = null;
 const RESULTS = "results";
 let shown = 0;
@@ -145,14 +140,13 @@ function setStatus(content, { busy = false } = {}) {
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const inDaysText = (days) => (days === 1 ? "tomorrow" : `in ${days} days`);
 
 function renderHeader() {
   const quiz = session.quiz;
   const title = quiz?.title || session.title || "Untitled lecture";
   $("title").textContent = title;
-  document.title = `${reviewMode ? "Review: " : ""}${title} · Lecture Memo`;
-  $("eyebrow").textContent = reviewMode ? "Lecture Memo · Review" : "Lecture Memo";
+  document.title = `${title} · Lecture Memo`;
+  $("eyebrow").textContent = session.subject ? `Lecture Memo · ${session.subject}` : "Lecture Memo";
 
   const parts = [
     `${formatTime(session.summary.listenedSeconds)} listened`,
@@ -173,21 +167,12 @@ function renderHeader() {
     $("source").hidden = false;
   }
   $("open-tab").hidden = !panelView;
-  $("regenerate").hidden = !quiz || reviewMode;
-  $("stale").hidden = !quiz || reviewMode || session.summary.words <= (quiz.transcriptWords ?? 0) + 60;
-
-  renderDueBanner();
+  $("regenerate").hidden = !quiz;
+  $("stale").hidden = !quiz || session.summary.words <= (quiz.transcriptWords ?? 0) + 60;
 }
 
-function renderDueBanner() {
-  const due = session.summary.review?.questionIds.length ?? 0;
-  $("due").hidden = reviewMode || due === 0;
-  $("due-text").textContent =
-    `${plural(due, "question", "questions")} from this lecture ${due === 1 ? "is" : "are"} due for review.`;
-}
-
-function pageUrl(mode = null, { inPanel = panelView } = {}) {
-  return quizPath(sessionId, { mode, view: inPanel ? "panel" : null, tab: inPanel ? panelTab : null });
+function pageUrl({ inPanel = panelView } = {}) {
+  return quizPath(sessionId, { view: inPanel ? "panel" : null, tab: inPanel ? panelTab : null });
 }
 
 function lecturesUrl() {
@@ -201,20 +186,14 @@ function renderTranscript() {
   $("transcript-box").hidden = lines.length === 0;
 }
 
-function saveAnswer(question, answer) {
+async function saveAnswer(question, answer) {
   const body = { quiz: session.quiz.generatedAt, question_id: question.id, ...answer };
-  saving = saving.then(async () => {
-    try {
-      const { review } = await postJson(`/sessions/${encodeURIComponent(sessionId)}/answers`, body);
-      session.summary.review = review;
-      session.quiz.answers.push({ question_id: question.id, at: new Date().toISOString(), ...answer });
-      renderDueBanner();
-    } catch (error) {
-      toast(`Couldn't save your answer, so it won't count toward reviews. ${error.message}`);
-    }
-    return session.summary.review;
-  });
-  return saving;
+  try {
+    await postJson(`/sessions/${encodeURIComponent(sessionId)}/answers`, body);
+    session.quiz.answers.push({ question_id: question.id, at: new Date().toISOString(), ...answer });
+  } catch (error) {
+    toast(`Couldn't save your answer. ${error.message}`);
+  }
 }
 
 function renderProgress() {
@@ -261,13 +240,13 @@ function showPrevious() {
 function record(index, answer) {
   results[index] = answer.correct;
   renderProgress();
-  const saved = saveAnswer(questions[index], answer);
-  if (results.every((r) => r !== null)) saved.then(allAnswered);
+  saveAnswer(questions[index], answer);
+  if (results.every((r) => r !== null)) allAnswered();
 }
 
-function allAnswered(schedule) {
+function allAnswered() {
   if (panelView && shown !== RESULTS) return;
-  renderSummary(schedule);
+  renderSummary();
   $("summary").hidden = false;
 }
 
@@ -313,27 +292,7 @@ function multipleChoice(question, index) {
     record(index, { correct, response: picked.text });
   }
 
-  if (!reviewMode) return [choices, feedback];
-
-  // In a review the choices may look familiar, so recall first and recognize second.
-  choices.hidden = true;
-  const recall = el(
-    "div",
-    { class: "recall" },
-    el(
-      "button",
-      {
-        class: "primary",
-        onclick: () => {
-          recall.remove();
-          choices.hidden = false;
-        },
-      },
-      "Show choices",
-    ),
-    el("span", { class: "muted" }, "Think of the answer before you look."),
-  );
-  return [recall, choices, feedback];
+  return [choices, feedback];
 }
 
 /**
@@ -406,39 +365,10 @@ function shortAnswer(question, index) {
   return [input, reveal, feedback];
 }
 
-function nextReviewText(schedule) {
-  const next = schedule?.next;
-  if (next) return `${plural(next.ideas, "idea comes", "ideas come")} back for review ${inDaysText(next.inDays)}.`;
-  return "Nothing else is scheduled for review in this lecture.";
-}
-
-function renderNothingDue() {
-  $("questions").replaceChildren();
-  $("progress").hidden = true;
-  $("summary").hidden = true;
-  $("pager").hidden = true;
-  setStatus(
-    el(
-      "div",
-      {},
-      el("p", {}, el("strong", {}, "Nothing to review in this lecture today.")),
-      el("p", { class: "muted" }, nextReviewText(session.summary.review)),
-      el("p", {}, el("a", { href: pageUrl() }, "Take the whole quiz instead")),
-    ),
-  );
-}
-
 function renderQuiz() {
-  const quiz = session.quiz;
-  const due = new Set(session.summary.review?.questionIds ?? []);
-  questions = reviewMode ? quiz.questions.filter((q) => due.has(q.id)) : quiz.questions;
+  questions = session.quiz.questions;
   results = questions.map(() => null);
   renderHeader();
-  if (questions.length === 0) {
-    renderNothingDue();
-    return;
-  }
-
   setStatus(null);
   $("summary").hidden = true;
   $("progress").hidden = false;
@@ -483,20 +413,23 @@ function renderQuiz() {
 }
 
 function renderResults() {
-  if (results.every((r) => r !== null)) renderSummary(session.summary.review);
+  if (results.every((r) => r !== null)) renderSummary();
   else renderUnfinished();
 }
 
-function renderSummary(schedule) {
+function renderSummary() {
   const right = results.filter(Boolean).length;
   const rewatch = results.includes(false) ? "Rewatch the parts you missed. " : "";
-  const next = schedule
-    ? `${nextReviewText(schedule)} Lectures with questions due are listed at the top of the popup.`
-    : "";
-  const note = `${rewatch}${next}`.trim();
   $("summary").replaceChildren(
     el("h2", {}, `You got ${right} of ${results.length}.`),
-    note ? el("p", { class: "muted" }, note) : null,
+    el(
+      "p",
+      { class: "muted" },
+      rewatch,
+      "To review these questions over the coming weeks, export them to Anki from ",
+      el("a", { href: lecturesUrl() }, "All lectures"),
+      ".",
+    ),
     ...summaryDetails(),
   );
 }
@@ -576,11 +509,10 @@ function summaryDetails() {
   return children;
 }
 
-/** New questions replace the old ones and their answers, so the review schedule starts over. */
 async function regenerate() {
   if (
     session.quiz?.answers.length > 0 &&
-    !confirm("A new set of questions starts this lecture's review schedule over. Write new questions?")
+    !confirm("Write a new set of questions? This page will show the new set. Cards you exported to Anki stay there.")
   )
     return;
   await generate();
@@ -727,21 +659,17 @@ async function load() {
   renderHeader();
   renderTranscript();
   if (session.quiz) renderQuiz();
-  else if (!reviewMode) await generate();
-  else {
-    setStatus(el("p", {}, "This lecture has no questions yet. ", el("a", { href: pageUrl() }, "Write them now")));
-  }
+  else await generate();
 }
 
 $("back").href = lecturesUrl();
 $("regenerate").addEventListener("click", regenerate);
 $("stale-regenerate").addEventListener("click", regenerate);
-$("due-review").addEventListener("click", () => location.assign(pageUrl("review")));
 $("resume").addEventListener("click", resumeLecture);
 $("prev").addEventListener("click", showPrevious);
 $("next").addEventListener("click", showNext);
 $("open-tab").addEventListener("click", () =>
-  chrome.tabs.create({ url: chrome.runtime.getURL(pageUrl(reviewMode ? "review" : null, { inPanel: false })) }),
+  chrome.tabs.create({ url: chrome.runtime.getURL(pageUrl({ inPanel: false })) }),
 );
 document.addEventListener("keydown", (event) => {
   if ($("pager").hidden || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

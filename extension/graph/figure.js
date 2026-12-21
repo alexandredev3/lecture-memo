@@ -3,18 +3,22 @@ import { html, swatch } from "./dom.js";
 import { compileFunction } from "./latex-function.js";
 import { plotArea } from "./plot-area.js";
 
-const CURVE_COLORS = ["var(--plot-1)", "var(--plot-2)", "var(--plot-3)"];
+export const CURVE_PROPERTIES = ["--plot-1", "--plot-2", "--plot-3"];
 
-export function graphFigure(graph) {
-  const curves = graph.curves.slice(0, CURVE_COLORS.length).map((curve, index) => {
+export function compileCurves(graph) {
+  return graph.curves.slice(0, CURVE_PROPERTIES.length).map((curve, index) => {
     let fn = null;
     try {
       fn = compileFunction(curve.latex, graph.variable);
     } catch (error) {
       console.warn(`Couldn't draw ${JSON.stringify(curve.latex)}: ${error.message}`);
     }
-    return { ...curve, index, fn, name: curve.label || "y", color: CURVE_COLORS[index] };
+    return { ...curve, index, fn, name: curve.label || "y", color: `var(${CURVE_PROPERTIES[index]})` };
   });
+}
+
+export function graphFigure(graph) {
+  const curves = compileCurves(graph);
   const drawn = curves.filter((curve) => curve.fn);
 
   const legend = html(

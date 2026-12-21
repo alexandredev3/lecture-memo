@@ -1,6 +1,6 @@
 # Lecture Memo
 
-Lecture Memo is a Chrome extension that listens to the lecture playing in a browser tab, transcribes it on your computer with Whisper, and has Claude turn the transcript into study questions. Every answer links back to the moment in the video where the topic is taught.
+Lecture Memo is a Chrome extension that listens to the lecture playing in a browser tab, transcribes it on your computer with Whisper, and has Claude turn the transcript into study questions. Every answer links back to the moment in the video where the topic is taught. The questions go into [Anki](https://apps.ankiweb.net) as flashcards, one deck per subject, for spaced reviews.
 
 It works on any site that plays the lecture in a Chrome tab, course platforms and YouTube included. It records the tab's audio, so the site doesn't have to offer captions or a transcript.
 
@@ -10,22 +10,22 @@ The way it writes and shows the questions is based on published research about l
 
 Watching a lecture feels like learning while it plays, and a week later most of it is gone. Testing yourself is one of the best-supported ways to keep what you studied. A large review of study techniques rated practice testing as one of only two with high utility ([Dunlosky et al., 2013](https://www.psychologicalscience.org/journals/pspi/1529100612453266/)). A meta-analysis of 222 classroom studies found a medium-sized benefit from quizzing (g ≈ 0.50), and whether students got feedback was one of the factors that changed its size ([Yang et al., 2021](https://www.pubmed.gov/33683913/)). Most lecture videos don't come with questions, though, and writing your own takes about as long as the lecture did.
 
-Lecture Memo writes them for you. You press play and watch as usual. When the lecture ends you get a quiz that follows it in order, and over the following weeks its questions come back in short reviews. Several parts of the quiz follow specific findings:
+Lecture Memo writes them for you. You press play and watch as usual. When the lecture ends you get a quiz that follows it in order, and over the following weeks its questions come back as flashcards in Anki. Several parts of the quiz follow specific findings:
 
 - Claude first lists the ideas the lecture teaches, then writes at least one question for every core idea. The number of questions follows how much the lecture teaches, not how long it runs. A quiz mostly helps with what it tests: in a meta-analysis of transfer, the benefit reached untested material least of all ([Pan & Rickard, 2018](https://sc-pan.github.io/pdf/PR_2018.pdf)), so an idea without a question gets little from the quiz.
 - At least 40% of the questions are short answer. Answering from memory helps more than picking from options ([Rowland, 2014](https://pubmed.ncbi.nlm.nih.gov/25150680/)), and in a university course, short-answer questions at the end of each lecture still helped 23 weeks later while multiple choice didn't ([Greving & Richter, 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6288371/)). The benefit depends on actually recalling the answer, so the questions aim to be answerable by a student who followed along, with no trick questions.
-- You grade a short answer by ticking the key points it covered, and it only counts as right if it covered them all. Students judge their own answers too kindly, and checking them point by point against a list of the answer's parts reduces that ([Dunlosky et al., 2011](https://www.bohrium.com/paper-details/improving-college-students-evaluation-of-text-learning-using-idea-unit-standards/811757475983261697-5727)).
+- You grade a short answer by ticking the key points it covered, and it only counts as right if it covered them all. Students judge their own answers too kindly, and checking them point by point against a list of the answer's parts reduces that ([Dunlosky et al., 2011](https://www.bohrium.com/paper-details/improving-college-students-evaluation-of-text-learning-using-idea-unit-standards/811757475983261697-5727)). The Anki cards list the same key points, with the same rule.
 - Each answer comes with an explanation in the lecturer's own terms. Explanations helped as much as showing only the correct answer on repeated questions, and more on new questions that needed inference ([Butler, Godbole & Marsh, 2013](https://scholars.duke.edu/publication/746629)).
 - An idea about a function or a relationship between quantities, like a parabola's vertex or a line's slope, comes with a graph next to its explanation. Students learn more from words with a relevant picture than from words alone ([Mayer, 2009](https://doi.org/10.1017/CBO9780511811678)). Pictures that only decorate, or add interesting details that aren't the point, make learning worse ([Rey, 2012](https://doi.org/10.1016/j.edurev.2012.05.003)). So other ideas get no graph, and a graph marks only what the lecture talks about, with a caption that says what to notice.
 - Questions mix definitions and key facts with why, how and apply questions. Quizzes made only of fact questions didn't improve scores on higher-order questions. Higher-order and mixed quizzes did, and mixed quizzes did best overall ([Agarwal, 2019](https://www.learningscientists.org/blog/2019/6/27-1)). Practice tests also carry over best to application and inference questions (Pan & Rickard, 2018), so an application question can describe a case the lecture didn't. The topics stay in lecture order, with a few questions that ask you to tell apart concepts taught at different points: mixing topics helps most when they're easy to confuse, and less with explanatory material ([Brunmair & Richter, 2019](https://pubmed.ncbi.nlm.nih.gov/31556629/)).
 - The wrong choices in multiple-choice questions are meant to be plausible: typical misconceptions and near-misses. Multiple choice works as recall practice when the wrong choices are tempting enough to compete with the right one ([Little et al., 2012](https://www.psychologicalscience.org/journals/psychological-science/0956797612443370/)). The choices are about as long as each other, never "all of the above" or "none of the above", and questions aren't phrased in the negative, following the item-writing guidelines reviewed by [Haladyna et al. (2002)](https://experts.umn.edu/en/publications/a-review-of-multiple-choice-item-writing-guidelines-for-classroom/). A question has three choices when there's no good fourth, since three work about as well as four or five ([Rodriguez, 2005](https://www.scilit.net/publications/7472f847c6d87e2d4bf7669f305be3c8)).
 - The explanation appears as soon as you answer. Students sometimes learn the wrong choices on a multiple-choice test as facts and repeat them later ([Roediger & Marsh, 2005](https://profiles.wustl.edu/en/publications/the-positive-and-negative-consequences-of-multiple-choice-testing/)), and immediate feedback mostly cancels that out ([Butler & Roediger, 2008](https://pubmed.ncbi.nlm.nih.gov/18491500/)). When you pick a wrong choice, you also see the mistake behind that choice. Confident wrong answers are the ones feedback corrects best ([Butterfield & Metcalfe, 2001](<https://en.wikipedia.org/wiki/Hypercorrection_(psychology)>)).
-- The questions come back in reviews, one day after the quiz and then 3, 7 and 21 days apart while you keep getting them right. Spacing practice out is the other technique Dunlosky et al. rated high utility, and the number of quizzes was one of the factors that changed the effect in Yang et al. In a review, multiple-choice options stay hidden until you've tried to recall the answer, because the choices may look familiar by then. Recalling before seeing the options is the hybrid format in [Smith & Karpicke (2014)](https://learninglab.psych.purdue.edu/downloads/2014/2014_Smith_Karpicke_Memory.pdf).
+- The questions come back in spaced reviews in Anki, whose scheduler spreads them over the following weeks and brings back sooner what you miss. Spacing practice out is the other technique Dunlosky et al. rated high utility, and the number of quizzes was one of the factors that changed the effect in Yang et al. On a card, a multiple-choice question's options stay folded until you've tried to recall the answer, because the choices may look familiar by then. Recalling before seeing the options is the hybrid format in [Smith & Karpicke (2014)](https://learninglab.psych.purdue.edu/downloads/2014/2014_Smith_Karpicke_Memory.pdf).
 - You can also ask for a quiz partway through. Quizzes placed between parts of an online lecture cut mind-wandering by about half, although that study used a single lecture ([Szpunar et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3631699/)).
 
 These studies looked at quizzes written by researchers and teachers. Lecture Memo hasn't been studied itself, and its questions come from a language model, so a question or an explanation can be wrong.
 
-It's also meant to be cheap to run, since you'd use it on every lecture of a course. Paying a cloud service to transcribe all of them would add up, so Whisper runs on your own computer and transcription costs nothing. The questions come from Claude Code, signed in with your Claude subscription, so each quiz uses part of the plan you already pay for and there's no separate bill. Reviews reuse the saved questions and cost nothing.
+It's also meant to be cheap to run, since you'd use it on every lecture of a course. Paying a cloud service to transcribe all of them would add up, so Whisper runs on your own computer and transcription costs nothing. The questions come from Claude Code, signed in with your Claude subscription, so each quiz uses part of the plan you already pay for and there's no separate bill. Exporting to Anki reuses the saved questions and costs nothing.
 
 Nothing in the extension is tied to one website either. Anything that plays sound in a Chrome tab can be transcribed, and the rewatch links work on any page with a standard HTML5 `<video>` element.
 
@@ -47,6 +47,7 @@ The other systems will be tested soon, and this table will be updated as each on
 - [Homebrew](https://brew.sh), to install whisper.cpp
 - About 550 MB of disk space for the Whisper models
 - [Claude Code](https://claude.com/claude-code) signed in with a Claude subscription
+- [Anki](https://apps.ankiweb.net) 2.1 or newer, to review the questions as flashcards. Anki on your phone works too, once the cards sync through AnkiWeb.
 
 ## Installation
 
@@ -117,11 +118,21 @@ Rerun `scripts/install-native-host.sh` if you move this folder or switch Node ve
 3. Click Start listening to this tab. The icon shows `REC`.
 4. When the lecture ends, click Stop and quiz me. The quiz opens in Chrome's side panel, next to the lecture, and Claude writes the questions, which takes about a minute for an hour-long lecture.
 
-The quiz mixes short answer and multiple choice. How many questions you get depends on how much the lecture teaches: an hour-long introductory physics lecture got 19. Every answer links back to the moment in the video where the topic is taught, and Show transcript opens the minute of transcript around it. If the lecture tab was closed or reloaded, Rewatch reopens the page at that moment: YouTube links carry the time, and on other sites Chrome asks for access to the site so the extension can move the player. Quiz me so far works mid-lecture. Past lectures and their quizzes are listed in the popup and on the Lectures page, and saved in a database on your computer (see [Your data](#your-data)).
+The quiz mixes short answer and multiple choice. How many questions you get depends on how much the lecture teaches: an hour-long introductory physics lecture got 19. Every answer links back to the moment in the video where the topic is taught, and Show transcript opens the minute of transcript around it. If the lecture tab was closed or reloaded, Rewatch reopens the page at that moment: YouTube links carry the time, and on other sites Chrome asks for access to the site so the extension can move the player. Quiz me so far works mid-lecture. Past lectures and their quizzes are listed in the popup and on the Lectures page, and saved in a database on your computer (see [Your data](#your-data)). To review them over the following weeks, export them to Anki (see [Review in Anki](#review-in-anki)).
 
-The side panel shows one question at a time. Previous and Next, the arrow keys or the bar of segments at the top move between them, so you can skip a question and come back to it. The results come after the last question. Rewatch plays the moment in the video next to the panel. Quiz me so far also pauses the video while you answer, and Resume the lecture plays it again. A quiz or review opened from the popup's lists goes in the side panel when the current tab is on the same site as that lecture, such as another page of the same course platform. From any other site it opens in a tab of its own, which lists every question on one page, as before. Open in a tab at the top of the panel does the same. All lectures at the top of a quiz goes to the Lectures page in the same panel or tab. It lists every lecture, not just the popup's six most recent, with the ones due for review first, and a quiz you pick there opens in that same place.
+The side panel shows one question at a time. Previous and Next, the arrow keys or the bar of segments at the top move between them, so you can skip a question and come back to it. The results come after the last question. Rewatch plays the moment in the video next to the panel. Quiz me so far also pauses the video while you answer, and Resume the lecture plays it again. A quiz opened from the popup's list goes in the side panel when the current tab is on the same site as that lecture, such as another page of the same course platform. From any other site it opens in a tab of its own, which lists every question on one page, as before. Open in a tab at the top of the panel does the same. All lectures in the popup, or at the top of a quiz, goes to the Lectures page. It lists every lecture, not just the popup's six most recent, and a quiz you pick there opens in that same place.
 
-When questions are due for review, the popup and the Lectures page list the lecture under Due for review. Click Review to answer just those questions. A day runs from 4am to 4am, as in most flashcard apps, so a quiz taken after midnight counts as that evening's and its review is ready the next morning. The popup is the only reminder, and it needs the server running.
+On the Lectures page, the search box finds lectures by their title, subject, ideas and questions, and shows how many questions in each lecture match. It ignores case and accents, so `celula` finds "Célula". The menu next to it shows one subject at a time.
+
+### Review in Anki
+
+Each lecture has a subject, such as Biology or Mathematics, shown before its date on the Lectures page. Claude picks it when it writes the quiz, reusing a subject you already have when the lecture fits one. Click a subject to change it. Lectures from before subjects existed have none, and the Lectures page offers to sort them with Claude in one short call.
+
+Export to Anki saves a package (`.apkg`) with the questions of the lectures listed, so search or pick a subject first to export some of them. Open the file and Anki adds the cards, one deck per subject, named after the subject. A deck you already have with that name gets the new cards next to the ones it holds, and a subject Anki doesn't have yet becomes a new deck. A subject written `Biology::Genetics` goes in a subdeck. Lectures without a subject go to a deck called Lecture Memo.
+
+Importing only adds cards. Anki never removes or changes cards you already have, so you can export a whole subject again after a new lecture: the cards you already have are skipped and keep their review history, and only the new ones are added. Writing a new set of questions for a lecture makes new cards, and the old set's cards stay in Anki until you delete them.
+
+A card shows the question on the front. A multiple-choice question's options are folded under Show choices, so you can try to recall the answer first. The back has the answer, the key points to grade a short answer against, the explanation, each wrong choice with the mistake behind it, the graphs of the ideas it tests, and the time in the lecture where it's taught, with a link to the lecture. Anki draws formulas with its own MathJax. Cards are tagged `lecture-memo` and `lecture-memo::<lecture title>`, to find one lecture's cards in a subject's deck.
 
 Don't mute the video or the tab while listening, because the capture records what the tab plays. Turn down your Mac's volume instead.
 
@@ -129,7 +140,7 @@ The server keeps running after you close the popup or Chrome. Click Stop server 
 
 ## Your data
 
-Lectures, transcripts, quizzes and every answer you give are kept in one SQLite file on your computer, `server/data/sessions.db` unless you open another one. Each answer keeps the choice you picked or what you wrote, and the key points you ticked, along with whether it was right.
+Lectures, transcripts, subjects, quizzes and every answer you give are kept in one SQLite file on your computer, `server/data/sessions.db` unless you open another one. Each answer keeps the choice you picked or what you wrote, and the key points you ticked, along with whether it was right. Your reviews and their history live in Anki, in Anki's own collection.
 
 Click Database at the bottom of the popup to open the Database page in the side panel. It shows the file in use, its full path, and how many lectures, quizzes and answers it holds. Show in Finder and Copy path help you find the file to back it up or move it.
 
@@ -161,6 +172,7 @@ flowchart TB
   end
 
   claude["Claude<br/>through Claude Code"]
+  anki["Anki"]
 
   you --> popup
   you --> quiz
@@ -174,7 +186,8 @@ flowchart TB
   host -.->|"spawns"| server
   off ==>|"30 s WAV chunks"| server
   quiz <-->|"session, quiz, answers"| server
-  lectures <-->|"lectures, reviews due"| server
+  lectures <-->|"lectures, search, subjects, Anki package"| server
+  lectures -.->|".apkg file"| anki
   dbpage <-->|"file in use, open another"| server
   server ==>|"WAV"| whisper
   server <--> db
@@ -269,7 +282,7 @@ sequenceDiagram
 
 Chrome only opens a side panel in response to a click, so the popup opens it before it stops the recording, and the popup itself closes. The quiz page then waits until the service worker marks the recording as ended in `chrome.storage.session`, so the last chunk is in the transcript before Claude reads it. When you click Stop and quiz me from another tab, the popup waits for the stop and then opens the quiz in a tab of its own.
 
-The prompt has Claude list the lecture's ideas first, in order, each marked core or detail, and then write the questions from that list: at least one for every core idea, a second one from another angle for central ones, details when there's room, and a few questions that connect ideas. Claude decides how many, between 3 and 25. At least 40% are short answer, each with 2 to 4 key points to grade against, and every wrong choice in a multiple choice question carries a note on the mistake behind it. Everything is written in the lecture's language. The server refuses to ask before at least 80 words have been transcribed.
+The prompt has Claude list the lecture's ideas first, in order, each marked core or detail, and then write the questions from that list: at least one for every core idea, a second one from another angle for central ones, details when there's room, and a few questions that connect ideas. Claude decides how many, between 3 and 25. At least 40% are short answer, each with 2 to 4 key points to grade against, and every wrong choice in a multiple choice question carries a note on the mistake behind it. Claude also names the lecture's subject, a broad one like Biology rather than the lecture's topic, and the prompt lists the subjects your lectures already have so it reuses one that fits instead of starting a new deck. Everything is written in the lecture's language. The server refuses to ask before at least 80 words have been transcribed.
 
 Formulas anywhere in the quiz are LaTeX between `\(` and `\)`, or `\[` and `\]` for one on its own line. The prompt rules out `$…$`, which would turn a price like $5 into math. The quiz page converts each formula to MathML with [Temml](https://temml.org), which ships with the extension along with the Latin Modern math font, and Chrome draws the MathML itself. A formula Temml can't read shows as its LaTeX source.
 
@@ -279,16 +292,32 @@ The server runs `claude -p` with everything a quiz doesn't need turned off: no t
 
 Before saving, the server fixes what a schema can't express. It drops wrong choices that are empty or repeat the answer, and a multiple choice question left with none becomes a short answer question. A question whose idea ids don't match any idea is tied to the idea taught just before it. A graph with an empty range is dropped, a graph keeps at most 3 curves, 6 points and 3 lines, and points and lines outside its axes are removed. The quiz page shuffles the choices, and if the transcript has grown by more than 60 words since the quiz was written (after Quiz me so far, for example), it offers to write a new set.
 
-### Reviews
+### Exporting to Anki
 
-Every answer is saved in the database, and the review schedule is worked out from those answers each time it's needed, one idea at a time:
+```mermaid
+sequenceDiagram
+  actor You
+  participant L as Lectures page
+  participant S as Server
+  participant A as Anki
 
-- A core idea comes back one day after you first answer it. Each day you get its questions right moves it to the next gap, 3, then 7, then 21 days. After the 21-day review it's learned and stops coming back.
-- A miss, in the quiz or in a review, brings the idea back the next day.
-- A detail you got right is learned straight away, so reviews stay on the core ideas and what slipped.
-- A day only counts as right if every answer that day was, so retaking the quiz after reading the explanations doesn't count twice. Getting an idea right before it's due doesn't stretch the gap, but a miss still brings it back.
+  You->>L: Export to Anki
+  L->>S: POST /anki/plan (the lectures listed)
+  S-->>L: cards, decks, and the graphs the cards show
+  loop each graph
+    L->>L: draw it as SVG, paint it on a canvas, save a PNG
+  end
+  L->>S: POST /anki/package (lectures, PNGs, curve colors)
+  S->>S: write the cards to an Anki collection in a temporary folder, zip it with the PNGs
+  S-->>L: .apkg file
+  L->>You: download
+  You->>A: open the file
+  A->>A: add new cards to the subjects' decks, skip the ones it has
+```
 
-A review asks one question per due idea, picking the question you answered longest ago when an idea has more than one, and one question can cover several ideas that are due. Writing a new set of questions starts the schedule over, so the quiz page asks first. The old set and its answers stay in the database, but reviews only use the newest set. In quizzes written before reviews existed, each question counts as its own core idea.
+The graphs are drawn by the extension, so the Lectures page draws each one out of sight with the same code as the quiz page, copies the styles onto the SVG, paints it on a canvas at twice the size and sends it to the server as a PNG. It always uses the light colors, since a picture can't follow Anki's night mode. The legend and caption go next to the picture as text, so Anki draws their formulas.
+
+The server writes the package itself, with no extra packages: an Anki collection in the format every Anki since 2.1 imports, made with `node:sqlite`, and a zip writer built on `node:zlib`. Each card has a fixed id made from the lecture, the quiz and the question, which is how Anki recognizes a card it already has. The cards use a note type called Lecture Memo, with a fixed id too, so exports don't make copies of it. Decks are matched by name, ignoring case, which is why the server keeps subjects that differ only in case under one name.
 
 ### Rewatching a moment
 
@@ -340,29 +369,34 @@ sequenceDiagram
   Note over H,S: native-host exits, the server keeps running
 ```
 
-The server opens its port before it loads Whisper. The port works as a lock against starting a second server, and it lets the popup show "Whisper starting…" in the meantime. Stop server sends `POST /shutdown`, which stops `whisper-server` and then the server. The server turns the request down while Claude is writing a quiz.
+The server opens its port before it loads Whisper. The port works as a lock against starting a second server, and it lets the popup show "Whisper starting…" in the meantime. Stop server sends `POST /shutdown`, which stops `whisper-server` and then the server. The server turns the request down while Claude is writing a quiz or sorting lectures into subjects.
 
 ### Local HTTP API
 
-| Request                      | Sent by              | What it does                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                | popup, native host   | Says whether Whisper is loaded, which provider and model are configured, and which database file is in use.                                                                                                                                                                                                                                                                                                     |
-| `POST /shutdown`             | popup                | Stops `whisper-server` and the server. Returns 409 while a quiz is being written.                                                                                                                                                                                                                                                                                                                               |
-| `GET /sessions`              | popup, Lectures page | Lists past lectures, newest first, each with its review status: the questions due today and the next day more come due.                                                                                                                                                                                                                                                                                         |
-| `POST /sessions`             | service worker       | Creates a session from the tab's title, URL and the chosen language.                                                                                                                                                                                                                                                                                                                                            |
-| `GET /sessions/:id`          | quiz page            | Returns the session with its transcript as timestamped lines and its review status.                                                                                                                                                                                                                                                                                                                             |
-| `POST /sessions/:id/chunks`  | offscreen document   | Transcribes one WAV chunk. Query parameters: `index`, `captureTime`, `duration`, plus `videoTime` and `rate` when the video position is known.                                                                                                                                                                                                                                                                  |
-| `POST /sessions/:id/quiz`    | quiz page            | Writes and saves a new quiz. Without a body, Claude picks the number of questions, between 3 and 25. The optional body `{"count": n}` asks for exactly n, from 1 to 30. Requests that arrive while a quiz is being written get that same quiz.                                                                                                                                                                  |
-| `POST /sessions/:id/answers` | quiz page            | Saves one answer, `{"quiz": generatedAt, "question_id": "q3", "correct": true, "response": "…", "covered_key_elements": ["…"]}`, and returns the updated review status. `response` is the choice picked, which must be one of the question's, or what you wrote. `covered_key_elements` lists the key points you ticked. Both are optional. Returns 409 if the quiz has been replaced since the page loaded it. |
-| `GET /database`              | Database page        | Returns the database file in use, its size, how many lectures, quizzes and answers it holds, and the files opened before.                                                                                                                                                                                                                                                                                       |
-| `POST /database/open`        | Database page        | Switches to the SQLite file at `{"path": "~/Documents/physics.db"}` and remembers it. Returns 400 for a file that isn't a Lecture Memo database, and 409 while a chunk is being transcribed or a quiz written.                                                                                                                                                                                                  |
-| `POST /database/choose`      | Database page        | Shows the macOS Open dialog and returns `{"path": …}`, or `{"canceled": true}`.                                                                                                                                                                                                                                                                                                                                 |
-| `POST /database/reveal`      | Database page        | Shows the database file in the Finder.                                                                                                                                                                                                                                                                                                                                                                          |
+| Request                      | Sent by              | What it does                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /health`                | popup, native host   | Says whether Whisper is loaded, which provider and model are configured, and which database file is in use.                                                                                                                                                                                                                                                              |
+| `POST /shutdown`             | popup                | Stops `whisper-server` and the server. Returns 409 while a quiz is being written or lectures sorted into subjects.                                                                                                                                                                                                                                                       |
+| `GET /sessions`              | popup, Lectures page | Lists past lectures, newest first, each with its subject, the Anki deck its cards go to (`Lecture Memo` without a subject) and its number of questions. With `?search=words`, lists only the lectures whose title, subject, ideas or questions contain every word, ignoring case and accents, each with `matchingQuestions`: how many of its questions contain them all. |
+| `POST /sessions`             | service worker       | Creates a session from the tab's title, URL and the chosen language.                                                                                                                                                                                                                                                                                                     |
+| `GET /sessions/:id`          | quiz page            | Returns the session with its subject and its transcript as timestamped lines.                                                                                                                                                                                                                                                                                            |
+| `POST /sessions/:id/chunks`  | offscreen document   | Transcribes one WAV chunk. Query parameters: `index`, `captureTime`, `duration`, plus `videoTime` and `rate` when the video position is known.                                                                                                                                                                                                                           |
+| `POST /sessions/:id/quiz`    | quiz page            | Writes and saves a new quiz, and gives the lecture the subject Claude named if it has none. Without a body, Claude picks the number of questions, between 3 and 25. The optional body `{"count": n}` asks for exactly n, from 1 to 30. Requests that arrive while a quiz is being written get that same quiz.                                                            |
+| `POST /sessions/:id/answers` | quiz page            | Saves one answer, `{"quiz": generatedAt, "question_id": "q3", "correct": true, "response": "…", "covered_key_elements": ["…"]}`. `response` is the choice picked, which must be one of the question's, or what you wrote. `covered_key_elements` lists the key points you ticked. Both are optional. Returns 409 if the quiz has been replaced since the page loaded it. |
+| `POST /sessions/:id/subject` | Lectures page        | Sets the lecture's subject, `{"subject": "Biology"}`, or clears it with `null`. A subject that matches one in use except for case takes that one's spelling.                                                                                                                                                                                                             |
+| `POST /subjects/sort`        | Lectures page        | Gives every lecture that has questions but no subject one, from a single Claude call with their titles, URLs and first ideas. Returns `{"sorted": n}`.                                                                                                                                                                                                                   |
+| `POST /anki/plan`            | Lectures page        | For `{"sessions": [ids]}`, returns the number of cards, the decks they go to, and each graph the cards show with the file name its picture gets.                                                                                                                                                                                                                         |
+| `POST /anki/package`         | Lectures page        | Returns the `.apkg` file for `{"sessions": [ids], "images": {file: {"png": base64, "alt": "…"}}, "palette": ["#257de0", …]}`. `images` holds the graph pictures named by `/anki/plan`, and `palette` the curve colors they were drawn in, for the legends. A graph without a picture keeps its formulas and caption.                                                     |
+| `GET /database`              | Database page        | Returns the database file in use, its size, how many lectures, quizzes and answers it holds, and the files opened before.                                                                                                                                                                                                                                                |
+| `POST /database/open`        | Database page        | Switches to the SQLite file at `{"path": "~/Documents/physics.db"}` and remembers it. Returns 400 for a file that isn't a Lecture Memo database, and 409 while a chunk is being transcribed, a quiz written or lectures sorted into subjects.                                                                                                                            |
+| `POST /database/choose`      | Database page        | Shows the macOS Open dialog and returns `{"path": …}`, or `{"canceled": true}`.                                                                                                                                                                                                                                                                                          |
+| `POST /database/reveal`      | Database page        | Shows the database file in the Finder.                                                                                                                                                                                                                                                                                                                                   |
 
 ## Privacy and security
 
 - Audio never leaves your computer. The server and `whisper-server` only listen on `127.0.0.1`.
-- Claude receives the transcript along with the page's title and URL, once each time you ask for a quiz. That goes through your Claude Code login.
+- Claude receives the transcript along with the page's title and URL, once each time you ask for a quiz. That goes through your Claude Code login. Sort with Claude on the Lectures page sends the titles, URLs and first few ideas of the lectures that have no subject, not their transcripts.
+- The Anki package is written on your computer and saved where Chrome saves downloads. Nothing is uploaded, and AnkiWeb only sees the cards if you sync Anki yourself.
 - Formulas and graphs are drawn on the quiz page. Temml and its fonts ship with the extension, so nothing is loaded from the web to show them.
 - Any website you visit can send requests to `localhost`. The server rejects requests whose `Origin` isn't a `chrome-extension://` origin, and checks the `Host` header to block DNS rebinding. Command line tools such as `curl` send no `Origin` and still work. Other installed extensions are allowed too, since the check accepts any extension origin.
 - Recording uses the `activeTab` permission, which Chrome grants when you click the extension's icon. Access to a site's pages after that is optional, and the extension only asks for it when Rewatch needs to reopen a closed tab outside YouTube.
@@ -390,7 +424,7 @@ Put settings in `server/.env`, one `NAME=value` per line. A server started from 
 
 - Transcription is free. On an M5, each 30 s chunk takes about 1.3 s, so an hour of lecture is under 3 minutes of total compute.
 - Questions cost one Claude call per quiz. An hour of lecture is about 15K input tokens plus several thousand output tokens, about twice as many as before the quiz listed ideas and explained each wrong choice. A graph adds about a hundred output tokens. Through Claude Code it comes out of your Claude plan's usage, with no separate bill.
-- Reviews cost nothing: they reuse the questions already saved.
+- Exporting to Anki costs nothing: it reuses the questions already saved. Sorting older lectures into subjects is one short call for all of them, with a few hundred tokens per lecture, at low effort.
 
 ## Limits
 
@@ -399,6 +433,8 @@ Put settings in `server/.env`, one `NAME=value` per line. A server started from 
 - DRM-protected video may capture as silence. Silent chunks are skipped.
 - Whisper occasionally mishears technical terms. The prompt tells Claude to infer them from context, and the full transcript is at the bottom of each quiz page.
 - The extension listens to one tab at a time.
+- A card links to the lecture, but only YouTube links open at the moment where the question's topic is taught. On other sites the card says the time, and the page opens at the start.
+- A card's graph is a picture, so you can't point at it to read values as on the quiz page, and it stays light in Anki's night mode.
 - Graphs plot functions of one variable written in the LaTeX described under [Writing the questions](#writing-the-questions). Diagrams and illustrations aren't supported yet, and axis ticks are plain numbers, even on a trigonometric graph.
 
 ## Development

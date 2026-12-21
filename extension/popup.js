@@ -1,5 +1,5 @@
 import { SERVER_URL, api, formatTime, pagePath, postJson, toBackground } from "./config.js";
-import { dueRows, lectureRows } from "./lecture-list.js";
+import { lectureRows } from "./lecture-list.js";
 
 // Registered by scripts/install-native-host.sh; it launches the server in ../server.
 const NATIVE_HOST = "lecture_memo";
@@ -102,13 +102,8 @@ async function renderHistory() {
   } catch {
     return;
   }
-  const open = (session, mode) => openQuiz(session.id, { mode, panelTab: panelTabFor(session) }).then(uncoverPanel);
-
-  const due = dueRows(sessions, open);
-  $("due-sessions").replaceChildren(...due);
-  $("reviews").hidden = due.length === 0;
-
-  const recent = lectureRows(sessions, open, RECENT_LECTURES);
+  const open = (session) => openQuiz(session.id, { panelTab: panelTabFor(session) }).then(uncoverPanel);
+  const recent = lectureRows(sessions, open, { limit: RECENT_LECTURES });
   $("sessions").replaceChildren(...recent);
   $("history").hidden = recent.length === 0;
 }
@@ -171,10 +166,7 @@ function showServer(health) {
   if (database?.warning) showMessage(database.warning);
   render();
   if (health) renderHistory();
-  else {
-    $("history").hidden = true;
-    $("reviews").hidden = true;
-  }
+  else $("history").hidden = true;
 }
 
 async function startServer() {
@@ -259,6 +251,9 @@ async function init() {
   $("reload-extension").addEventListener("click", reloadExtension);
   $("database").addEventListener("click", () =>
     openPage("database.html", { panelTab: activeTab?.id ?? null }).then(uncoverPanel),
+  );
+  $("all-lectures").addEventListener("click", () =>
+    openPage("lectures.html", { panelTab: activeTab?.id ?? null }).then(uncoverPanel),
   );
   $("start").addEventListener("click", startListening);
   $("stop").addEventListener("click", stopListening);

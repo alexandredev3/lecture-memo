@@ -3,6 +3,8 @@ main {
   margin: 0 auto;
   padding: 32px 16px 64px;
   display: grid;
+  /* Without a 0 minimum, a long lecture title would widen the column past the page instead of being cut short. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -62,4 +64,84 @@ h2 {
 
 .panel .card {
   padding: 12px 14px;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tools input,
+.tools select,
+.subject-input {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.tools input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 7px 10px;
+}
+
+.tools select {
+  flex: 0 1 auto;
+  max-width: 100%;
+  padding: 7px 8px;
+}
+
+.export-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+
+#status {
+  margin: 0 0 8px;
+}
+
+#no-matches {
+  margin: 8px 0 0;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.notice p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+button.subject {
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+button.subject.none {
+  border: 1px dashed var(--border);
+  background: none;
+  color: var(--muted);
+}
+
+.subject-input {
+  width: 13em;
+  max-width: 100%;
+  padding: 0 7px;
+  font-size: 12px;
+  line-height: 18px;
 }

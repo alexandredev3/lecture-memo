@@ -4,7 +4,9 @@ function dateText(session) {
   return new Date(session.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-function sessionRow(session, metaText, label, onClick) {
+const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+function sessionRow(session, details, label, onClick) {
   const li = document.createElement("li");
   const info = document.createElement("div");
   info.className = "session-info";
@@ -14,7 +16,7 @@ function sessionRow(session, metaText, label, onClick) {
   title.title = title.textContent;
   const meta = document.createElement("div");
   meta.className = "session-meta";
-  meta.textContent = metaText;
+  details.forEach((detail, index) => meta.append(...(index > 0 ? [" · ", detail] : [detail])));
   info.append(title, meta);
 
   const button = document.createElement("button");
@@ -24,31 +26,16 @@ function sessionRow(session, metaText, label, onClick) {
   return li;
 }
 
-/**
- * Rows for every lecture with questions due, however old: reviews only work if they happen.
- * `open(session, mode)` runs in the click, so it can still open a side panel.
- */
-export function dueRows(sessions, open) {
-  return sessions
-    .filter((s) => (s.review?.questionIds.length ?? 0) > 0)
-    .map((s) => {
-      const count = s.review.questionIds.length;
-      return sessionRow(s, `${count} question${count === 1 ? "" : "s"} due · ${dateText(s)}`, "Review", () =>
-        open(s, "review"),
-      );
-    });
-}
-
-export function lectureRows(sessions, open, limit = Infinity) {
+/** `open(session)` runs in the click, so it can still open a side panel. */
+export function lectureRows(sessions, open, { limit = Infinity, subject = (session) => session.subject } = {}) {
   return sessions
     .filter((s) => s.words > 0)
     .slice(0, limit)
-    .map((s) =>
-      sessionRow(
-        s,
-        `${dateText(s)} · ${formatTime(s.listenedSeconds)} · ${s.words.toLocaleString()} words`,
-        s.hasQuiz ? "Quiz" : "Make quiz",
-        () => open(s, null),
-      ),
-    );
+    .map((s) => {
+      const details = [dateText(s), formatTime(s.listenedSeconds), plural(s.words, "word", "words")];
+      const shownSubject = subject(s);
+      if (shownSubject) details.unshift(shownSubject);
+      if (s.matchingQuestions) details.push(plural(s.matchingQuestions, "matching question", "matching questions"));
+      return sessionRow(s, details, s.hasQuiz ? "Quiz" : "Make quiz", () => open(s));
+    });
 }

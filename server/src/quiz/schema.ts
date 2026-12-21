@@ -100,6 +100,14 @@ export const QuizSchema = z.object({
   questions: z.array(QuestionSchema),
 });
 
+export const QuizResponseSchema = QuizSchema.extend({
+  subject: z
+    .string()
+    .describe(
+      "The broad subject the lecture belongs to, as a school or university department names it: Biology, Mathematics, Chemistry.",
+    ),
+});
+
 export type Graph = z.infer<typeof GraphSchema>;
 export type Idea = z.infer<typeof IdeaSchema>;
 export type QuizContent = z.infer<typeof QuizSchema>;
@@ -108,7 +116,6 @@ type QuestionContent = z.infer<typeof QuestionSchema>;
 /** A question as saved. `id` is its place in the quiz ("q1", "q2", …), which answers refer to. */
 export type Question = QuestionContent & { id: string };
 
-/** One graded answer, from the first quiz or a later review. */
 export type Answer = {
   question_id: string;
   correct: boolean;
@@ -119,7 +126,6 @@ export type Answer = {
 
 export type Quiz = Omit<QuizContent, "questions"> & {
   questions: Question[];
-  /** Every answer given to these questions, oldest first. The review schedule is worked out from them. */
   answers: Answer[];
   /** Takeaways listed separately from the ideas, in quizzes written before ideas existed. */
   key_points?: string[];
@@ -206,7 +212,6 @@ function cleanQuestion(q: QuestionContent, index: number, ideas: Idea[]): Questi
   const known = new Set(ideas.map((idea) => idea.id));
   let ideaIds = [...new Set(q.idea_ids.map((id) => id.trim()))].filter((id) => known.has(id));
   if (ideaIds.length === 0) {
-    // Tie the question to the idea taught just before it, so it still takes part in reviews.
     const nearest = ideas.findLast((idea) => idea.timestamp_seconds <= q.timestamp_seconds) ?? ideas[0];
     if (nearest) ideaIds = [nearest.id];
   }
@@ -248,7 +253,6 @@ export function cleanQuiz(
     .map((q, index) => cleanQuestion(q, index, ideas));
   if (ideas.length > 0) return { title: content.title, language: content.language, ideas, questions };
 
-  // Without an idea list, each question is reviewed on its own and there are no key ideas to show.
   return {
     title: content.title,
     language: content.language,
