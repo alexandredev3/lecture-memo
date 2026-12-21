@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Lectures · Lecture Memo</title>
     <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="graph/graph.css" />
     <link rel="stylesheet" href="lecture-list.css" />
     <link rel="stylesheet" href="lectures.css" />
     <script type="module" src="lectures.js"></script>
@@ -26,15 +27,37 @@
         No lectures yet. Open one, click the Lecture Memo icon and Start listening to this tab.
       </p>
 
-      <section id="reviews" class="card" hidden>
-        <h2>Due for review</h2>
-        <ul id="due-sessions" class="session-list"></ul>
+      <section id="unsorted" class="card notice" hidden>
+        <p id="unsorted-text"></p>
+        <button id="sort-subjects">Sort with Claude</button>
       </section>
 
       <section id="history" class="card" hidden>
-        <h2>All lectures</h2>
+        <div class="tools">
+          <input
+            id="search"
+            type="search"
+            placeholder="Search titles, subjects and questions"
+            aria-label="Search lectures"
+            autocomplete="off"
+          />
+          <select id="subject-filter" aria-label="Subject"></select>
+        </div>
+        <div class="export-bar">
+          <span id="shown" class="muted"></span>
+          <button
+            id="export"
+            class="primary"
+            title="Saves an Anki package with the questions of the lectures listed, one deck per subject"
+          >
+            Export to Anki
+          </button>
+        </div>
+        <p id="status" class="muted" role="status" hidden></p>
         <ul id="sessions" class="session-list"></ul>
+        <p id="no-matches" class="muted" hidden>No lectures match.</p>
       </section>
+      <datalist id="subjects"></datalist>
     </main>
   </body>
 </html>

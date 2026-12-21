@@ -4,15 +4,15 @@ Guidance for coding agents working in this repository. The [README](README.md) i
 
 ## What this is
 
-Lecture Memo is a Chrome extension (Manifest V3) plus a small local Node server. The extension records the audio of the lecture playing in a browser tab. The server transcribes it on the user's computer with whisper.cpp and asks Claude to turn the transcript into a quiz. Every question links back to the moment in the video where the topic is taught, and questions come back later in spaced reviews.
+Lecture Memo is a Chrome extension (Manifest V3) plus a small local Node server. The extension records the audio of the lecture playing in a browser tab. The server transcribes it on the user's computer with whisper.cpp and asks Claude to turn the transcript into a quiz. Every question links back to the moment in the video where the topic is taught. The questions export to Anki as flashcards, one deck per subject, where Anki schedules the spaced reviews.
 
 ## Premises
 
 These are the product decisions everything else follows from. Don't trade them away without asking.
 
 - **Local first.** Audio never leaves the computer. The server and `whisper-server` listen only on `127.0.0.1`. The only thing sent out is the transcript, with the page title and URL, once per quiz, to Claude.
-- **Cheap to run on every lecture of a course.** Transcription is local and free. Quizzes go through Claude Code with the user's subscription (`LLM_PROVIDER=claude-code`), so there's no API key or separate bill. Reviews reuse saved questions and cost nothing.
-- **Research-backed quiz design.** The quiz rules (ideas first, at least one question per core idea, at least 40% short answer, key-point grading, plausible distractors with a note on each mistake, immediate feedback, a graph for each idea about a function and none for the rest, reviews at 1, 3, 7 and 21 days) come from the studies cited in the README's "Why" section. When you change one of these rules in code or in the prompt, update the README to match, and don't change one without a reason that holds up against those findings.
+- **Cheap to run on every lecture of a course.** Transcription is local and free. Quizzes go through Claude Code with the user's subscription (`LLM_PROVIDER=claude-code`), so there's no API key or separate bill. The Anki export reuses saved questions and costs nothing.
+- **Research-backed quiz design.** The quiz rules (ideas first, at least one question per core idea, at least 40% short answer, key-point grading, plausible distractors with a note on each mistake, immediate feedback, a graph for each idea about a function and none for the rest, spaced reviews in Anki with multiple-choice options folded until you've tried to recall) come from the studies cited in the README's "Why" section. When you change one of these rules in code or in the prompt, update the README to match, and don't change one without a reason that holds up against those findings.
 - **Site-agnostic.** Nothing is tied to one website. Anything that plays sound in a Chrome tab can be transcribed, and rewatch works on any page with a standard `<video>`. Site-specific code (YouTube links, Panda Video `postMessage`) is a fallback, never a requirement.
 - **No build step.** The extension is loaded unpacked straight from `extension/`. The server runs its `.ts` files directly with Node's type stripping.
 
@@ -25,14 +25,17 @@ extension/            Chrome extension, plain JavaScript (ES modules), HTML and 
   offscreen.js        Captures tab audio, cuts ~30 s chunks at quiet points, uploads WAV
   pcm-worklet.js      AudioWorklet: downmixes to mono in 2048-sample blocks
   content.js          Injected into the lecture tab: reads and sets the video position
-  popup.*             Toolbar popup: start/stop, server control, history, due reviews
-  quiz.*              Quiz and review page, in the lecture tab's side panel or a tab of its own
-  lectures.*          Lectures page: every lecture and the reviews due, linked from the top of a quiz
+  popup.*             Toolbar popup: start/stop, server control, recent lectures
+  quiz.*              Quiz page, in the lecture tab's side panel or a tab of its own
+  lectures.*          Lectures page: every lecture, search, subjects, Export to Anki
   lecture-list.*      The lecture rows that the popup and the Lectures page both list
+  anki-export.js      Export to Anki: asks the server what to export, draws the graphs, saves the .apkg
   database.*          Database page: the SQLite file in use, Show in Finder, open another file
   math.js             Renders \(…\) and \[…\] formulas in quiz text as MathML with Temml
   graph/              An idea's graph, drawn as SVG. figure.js (graphFigure) is what quiz.js imports
+    graph.css           The graph's styles, for the quiz page and for the pictures drawn on the Lectures page
     figure.js           Compiles the curves and adds the legend and caption
+    picture.js          Draws a graph out of sight and paints it on a canvas as a PNG, for Anki cards
     plot-area.js        Redraws the plot at the width it's shown at, and the hover and keyboard readout
     plot.js             One drawing at a given width: axes, curves, marks, hover layer
     axes.js             Grid, axes through the origin, tick numbers, axis titles
@@ -59,7 +62,13 @@ server/               Local companion server (Node, TypeScript, no framework)
     sqlite.ts           Transaction and PRAGMA helpers
   src/sessions.ts     Session types, the SessionStore interface, transcript lines
   src/finder.ts       macOS Open dialog and Show in Finder, for the Database page
-  src/review.ts       Spaced review schedule, computed from saved answers
+  src/search.ts       Lecture search over titles, subjects, ideas and questions
+  src/subjects.ts     Sorts lectures without a subject into subjects, in one Claude call
+  src/anki/           The Anki export. index.ts is what the rest of the server imports
+    notes.ts            A note per question: deck, fields as HTML, tags, the graphs to draw
+    note-type.ts        The Lecture Memo note type: fields, card templates, styling
+    package.ts          Writes the notes into an Anki collection and zips it with the pictures as an .apkg
+    zip.ts              A small zip writer on node:zlib
   src/native-host.ts  Native messaging host behind the popup's Start server button
   src/llm/            LlmProvider interface, the provider registry and the Claude Code provider
   src/quiz/           Prompt, zod schema and repair, quiz generation
@@ -145,12 +154,14 @@ The Husky pre-commit hook (`.husky/pre-commit`) runs lint-staged (`lint-staged.c
 - The HTTP server binds `127.0.0.1` only. It rejects any `Host` other than `127.0.0.1:PORT` or `localhost:PORT` (DNS rebinding) and any `Origin` that isn't `chrome-extension://`. Requests with no `Origin`, like `curl`, are allowed. Keep those checks in front of every route.
 - The server reaches language models only through the `LlmProvider` interface in `server/src/llm/provider.ts`. Code outside `server/src/llm/` calls `generateJson` and reads `llm` from `server/src/llm/index.ts`. It never imports a provider file or checks which provider runs. A provider gets the system prompt, the user prompt, the zod schema, the model, the effort and an abort signal, and returns parsed JSON. `generateJson` applies the timeout and validates the result against the schema the same way for every provider.
 - To add a provider, add its id to `PROVIDER_IDS` in `server/src/llm/provider.ts`, write one file in `server/src/llm/` that exports an `LlmProvider`, and map the id to it in `PROVIDERS` in `server/src/llm/index.ts`. Type checking fails until every id has a provider. Put its settings under `config.llm` in `config.ts`, and document them and the new `LLM_PROVIDER` value in the README. SDKs and CLI flags stay inside that file. Its runtime dependency still needs asking first (see General).
-- Lectures live in one SQLite file, and only `server/src/db/` knows it. Code outside reads and writes sessions through the `SessionStore` interface in `sessions.ts`, which `store()` from `db/index.ts` returns for the database in use. It never runs SQL or imports `node:sqlite`. `db/session-store.ts` holds the queries. Each database gets its own store, which hands out one Session object per id and updates it after each write. To change the schema, append a migration to `MIGRATIONS` in `db/migrations.ts`. Never edit one that has shipped: `PRAGMA user_version` records how many have run, and users' files already have them.
+- Lectures live in one SQLite file, and only `server/src/db/` knows it. Code outside reads and writes sessions through the `SessionStore` interface in `sessions.ts`, which `store()` from `db/index.ts` returns for the database in use. It never runs SQL or imports `node:sqlite`. `db/session-store.ts` holds the queries. The one exception is `server/src/anki/package.ts`, which writes Anki's own collection format into a temporary file, never the lecture database. Each database gets its own store, which hands out one Session object per id and updates it after each write. To change the schema, append a migration to `MIGRATIONS` in `db/migrations.ts`. Never edit one that has shipped: `PRAGMA user_version` records how many have run, and users' files already have them.
 - Quizzes are stored as JSON documents in `quizzes.content`, because Claude writes each one whole and `upgradeQuiz` reads older shapes. What grows over time, chunks and answers, gets rows.
 - Keep the default rollback journal, not WAL. Users copy and move the database file, and with WAL a copy of the `.db` file alone can be missing recent changes.
 - The server writes only to an empty file or one whose `PRAGMA application_id` is Lecture Memo's, so it never writes into another app's database. A database chosen on the Database page is opened where it is, never copied.
-- Switching databases is refused while a chunk is being transcribed or a quiz written, because those sessions belong to the database in use. The Database page also blocks it while recording.
+- Switching databases is refused while a chunk is being transcribed, a quiz written or lectures sorted into subjects, because those sessions belong to the database in use. The Database page also blocks it while recording.
 - The quiz zod schema lives in `server/src/quiz/schema.ts`. Fix what a schema can't express in `cleanQuiz`, and keep old saved quizzes loading through `upgradeQuiz`.
+- A lecture's subject is its Anki deck name, so it lives on the session (`sessions.subject`), not in the quiz, and the student can change it. Claude names it with the quiz, and `cleanSubject` in `sessions.ts` cleans every subject that's saved: Anki matches deck names regardless of case, so a subject that differs from one in use only in case takes that one's spelling.
+- Exported notes keep their ids across exports (`noteGuid` in `anki/notes.ts`), which is how Anki skips the cards it already has. Don't change how they're made. When the note type's fields, templates or styling change, raise `NOTE_TYPE_MODIFIED` in `anki/note-type.ts`, or Anki keeps the version it has.
 - The Claude Code provider runs `claude -p` with tools, MCP, settings, plugins, slash commands and session persistence all turned off, in an empty working directory (`server/data/claude-cwd`). Keep it that way: each flag keeps tokens and context out of the quiz call. `--setting-sources ""` is what actually keeps `CLAUDE.md` files out (measured with Claude Code 2.1.332: a `CLAUDE.md` in the working directory itself was ignored), but the flag's name doesn't say so. The empty directory keeps the isolation from depending on that alone.
 - `QUIZ_MODEL` picks the model. When it's empty, the provider's `defaultModel` applies, which is `claude-sonnet-5-5` for Claude Code.
 

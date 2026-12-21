@@ -1,5 +1,6 @@
 import http from "node:http";
 import path from "node:path";
+import { exportPackage, exportPlan, graphFiles, type GraphImage } from "./anki/index.ts";
 import { config } from "./config.ts";
 import {
   DatabaseFileError,
@@ -15,8 +16,17 @@ import { canUseFinder, chooseFile, revealInFinder } from "./finder.ts";
 import { llm } from "./llm/index.ts";
 import { NotEnoughTranscriptError, generateQuiz, quizModel } from "./quiz/generate.ts";
 import type { Answer, Quiz } from "./quiz/schema.ts";
-import { languageFor, promptBefore, summarize, transcriptLines, type Session } from "./sessions.ts";
-import { reviewSummary } from "./review.ts";
+import { searchSessions } from "./search.ts";
+import {
+  cleanSubject,
+  languageFor,
+  promptBefore,
+  subjectsInUse,
+  summarize,
+  transcriptLines,
+  type Session,
+} from "./sessions.ts";
+import { sortIntoSubjects } from "./subjects.ts";
 import { startWhisper, stopWhisper, transcribe, whisperReady } from "./whisper.ts";
 
 class HttpError extends Error {
@@ -28,29 +38,33 @@ class HttpError extends Error {
 }
 
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
+// An export of a whole course carries a picture of every graph in it.
+const MAX_EXPORT_BODY_BYTES = 200 * 1024 * 1024;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const MAX_RESPONSE_CHARS = 10_000;
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${config.port}`, `localhost:${config.port}`]);
 const quizzesInFlight = new Map<string, Promise<Quiz>>();
 let chunksInFlight = 0;
+let sortingSubjects: Promise<{ sorted: number }> | null = null;
 
 function send(res: http.ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body));
 }
 
-async function readBody(req: http.IncomingMessage): Promise<Buffer> {
+async function readBody(req: http.IncomingMessage, limit = MAX_BODY_BYTES): Promise<Buffer> {
   const parts: Buffer[] = [];
   let size = 0;
   for await (const part of req) {
     size += (part as Buffer).length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, "Request body too large");
+    if (size > limit) throw new HttpError(413, "Request body too large");
     parts.push(part as Buffer);
   }
   return Buffer.concat(parts);
 }
 
-async function readJson(req: http.IncomingMessage): Promise<Record<string, unknown>> {
-  const body = await readBody(req);
+async function readJson(req: http.IncomingMessage, limit = MAX_BODY_BYTES): Promise<Record<string, unknown>> {
+  const body = await readBody(req, limit);
   if (body.length === 0) return {};
   try {
     return JSON.parse(body.toString("utf8")) as Record<string, unknown>;
@@ -112,8 +126,11 @@ async function handleQuiz(session: Session, body: Record<string, unknown>): Prom
   const pending = quizzesInFlight.get(session.id);
   if (pending) return pending;
 
-  const job = generateQuiz(session, count).then((quiz) => {
+  const subjects = subjectsInUse(store().list());
+  const job = generateQuiz(session, { requestedCount: count, subjects }).then(({ quiz, subject }) => {
     store().addQuiz(session, quiz);
+    // A subject the student picked, or one from an earlier set of questions, stays.
+    if (session.subject === null && subject !== null) store().setSubject(session, subject);
     return quiz;
   });
   quizzesInFlight.set(session.id, job);
@@ -160,11 +177,90 @@ function handleAnswer(session: Session, body: Record<string, unknown>) {
     at: new Date().toISOString(),
     ...answerDetails(question, body),
   });
-  return { review: reviewSummary(quiz) };
+  return { ok: true };
+}
+
+function handleSubject(session: Session, body: Record<string, unknown>) {
+  if (body.subject !== null && typeof body.subject !== "string")
+    throw new HttpError(400, "subject must be text or null");
+  const others = subjectsInUse(
+    store()
+      .list()
+      .filter((other) => other.id !== session.id),
+  );
+  store().setSubject(session, body.subject === null ? null : cleanSubject(body.subject, others));
+  return summarize(session);
+}
+
+/** Lectures with questions but no subject get one from Claude, in a single call for all of them. */
+function sortSubjects(): Promise<{ sorted: number }> {
+  if (sortingSubjects) return sortingSubjects;
+  const sessions = store().list();
+  const unsorted = sessions.filter((session) => session.quiz !== null && session.subject === null);
+  if (unsorted.length === 0) return Promise.resolve({ sorted: 0 });
+
+  sortingSubjects = sortIntoSubjects(unsorted, subjectsInUse(sessions))
+    .then((subjects) => {
+      for (const [id, subject] of subjects) {
+        const session = store().get(id);
+        if (session && session.subject === null) store().setSubject(session, subject);
+      }
+      return { sorted: subjects.size };
+    })
+    .finally(() => {
+      sortingSubjects = null;
+    });
+  return sortingSubjects;
+}
+
+function exportedSessions(body: Record<string, unknown>): Session[] {
+  const ids = body.sessions;
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
+    throw new HttpError(400, "Expected sessions, a list of lecture ids");
+  }
+  return [...new Set(ids)].map(requireSession);
+}
+
+function graphImages(body: Record<string, unknown>, expected: Set<string>): Map<string, GraphImage> {
+  const images = new Map<string, GraphImage>();
+  const given = body.images ?? {};
+  if (typeof given !== "object" || given === null) throw new HttpError(400, "images must map file names to pictures");
+  for (const [file, image] of Object.entries(given)) {
+    if (!expected.has(file)) throw new HttpError(400, `${file} isn't a graph in these lectures`);
+    const { png, alt } = (image ?? {}) as Record<string, unknown>;
+    if (typeof png !== "string") throw new HttpError(400, `Expected a base64 PNG for ${file}`);
+    const bytes = Buffer.from(png, "base64");
+    if (!bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) throw new HttpError(400, `${file} isn't a PNG`);
+    images.set(file, { png: bytes, alt: typeof alt === "string" ? alt : "" });
+  }
+  return images;
+}
+
+/** Curve colors by position. Anything but a hex color is left out, since it goes into the cards' HTML. */
+function palette(body: Record<string, unknown>): string[] {
+  if (!Array.isArray(body.palette)) return [];
+  return body.palette.map((color) => (typeof color === "string" && /^#[0-9a-f]{3,8}$/i.test(color) ? color : ""));
+}
+
+async function routeAnki(action: string | undefined, req: http.IncomingMessage, res: http.ServerResponse) {
+  if (action === "plan") {
+    return send(res, 200, exportPlan(exportedSessions(await readJson(req))));
+  }
+  if (action === "package") {
+    const body = await readJson(req, MAX_EXPORT_BODY_BYTES);
+    const sessions = exportedSessions(body);
+    const bytes = exportPackage(sessions, graphImages(body, graphFiles(sessions)), palette(body));
+    res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": bytes.length });
+    res.end(bytes);
+    return;
+  }
+  throw new HttpError(404, "Not found");
 }
 
 function refuseSwitchWhileWriting(): void {
   if (quizzesInFlight.size > 0) throw new HttpError(409, "Claude is still writing a quiz. Switch once it's done.");
+  if (sortingSubjects)
+    throw new HttpError(409, "Claude is still sorting lectures into subjects. Switch once it's done.");
   if (chunksInFlight > 0) throw new HttpError(409, "A chunk of audio is still being transcribed. Try again.");
 }
 
@@ -221,8 +317,8 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
     });
   }
   if (method === "POST" && url.pathname === "/shutdown") {
-    if (quizzesInFlight.size > 0)
-      throw new HttpError(409, "Claude is still writing a quiz. Stop the server once it's done.");
+    if (quizzesInFlight.size > 0 || sortingSubjects)
+      throw new HttpError(409, "Claude is still writing. Stop the server once it's done.");
     res.on("finish", shutdown);
     return send(res, 200, { ok: true });
   }
@@ -230,10 +326,23 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
   if (parts[0] === "database" && parts.length <= 2) {
     return send(res, 200, await routeDatabase(method, parts[1], req));
   }
+  if (parts[0] === "anki" && parts.length === 2 && method === "POST") {
+    return routeAnki(parts[1], req, res);
+  }
+  if (url.pathname === "/subjects/sort" && method === "POST") {
+    return send(res, 200, await sortSubjects());
+  }
   if (parts[0] !== "sessions") throw new HttpError(404, "Not found");
 
   if (parts.length === 1 && method === "GET") {
-    return send(res, 200, store().list().map(summarize));
+    const search = url.searchParams.get("search")?.trim();
+    if (!search) return send(res, 200, store().list().map(summarize));
+    const results = searchSessions(store().list(), search);
+    return send(
+      res,
+      200,
+      results.map(({ session, matchingQuestions }) => ({ ...summarize(session), matchingQuestions })),
+    );
   }
   if (parts.length === 1 && method === "POST") {
     const body = await readJson(req);
@@ -259,6 +368,9 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
   }
   if (parts[2] === "answers" && method === "POST") {
     return send(res, 200, handleAnswer(session, await readJson(req)));
+  }
+  if (parts[2] === "subject" && method === "POST") {
+    return send(res, 200, handleSubject(session, await readJson(req)));
   }
   throw new HttpError(404, "Not found");
 }

@@ -12,6 +12,7 @@ type SessionRow = {
   tab_id: number | null;
   language: string;
   detected_language: string | null;
+  subject: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -107,6 +108,7 @@ function readSession(database: DatabaseSync, id: string): Session | null {
     updatedAt: row.updated_at,
     language: row.language,
     detectedLanguage: row.detected_language,
+    subject: row.subject,
     chunks: chunks.map(toChunk),
     quiz: readQuiz(database, id),
   };
@@ -115,8 +117,8 @@ function readSession(database: DatabaseSync, id: string): Session | null {
 function insertSession(database: DatabaseSync, session: Session): void {
   database
     .prepare(
-      `INSERT INTO sessions (id, title, url, tab_id, language, detected_language, created_at, updated_at)
-       VALUES (:id, :title, :url, :tab_id, :language, :detected_language, :created_at, :updated_at)`,
+      `INSERT INTO sessions (id, title, url, tab_id, language, detected_language, subject, created_at, updated_at)
+       VALUES (:id, :title, :url, :tab_id, :language, :detected_language, :subject, :created_at, :updated_at)`,
     )
     .run({
       id: session.id,
@@ -125,6 +127,7 @@ function insertSession(database: DatabaseSync, session: Session): void {
       tab_id: session.tabId,
       language: session.language,
       detected_language: session.detectedLanguage,
+      subject: session.subject,
       created_at: session.createdAt,
       updated_at: session.updatedAt,
     });
@@ -212,6 +215,7 @@ export function sqliteSessionStore(database: DatabaseSync): SessionStore {
         createdAt: now,
         updatedAt: now,
         detectedLanguage: null,
+        subject: null,
         chunks: [],
         quiz: null,
       };
@@ -250,6 +254,14 @@ export function sqliteSessionStore(database: DatabaseSync): SessionStore {
         session,
         () => database.prepare("UPDATE sessions SET detected_language = ? WHERE id = ?").run(language, session.id),
         () => (session.detectedLanguage = language),
+      );
+    },
+
+    setSubject(session: Session, subject: string | null): void {
+      save(
+        session,
+        () => database.prepare("UPDATE sessions SET subject = ? WHERE id = ?").run(subject, session.id),
+        () => (session.subject = subject),
       );
     },
 

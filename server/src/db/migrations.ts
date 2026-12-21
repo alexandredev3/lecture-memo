@@ -50,6 +50,9 @@ export const MIGRATIONS = [
 
   CREATE INDEX answers_by_quiz ON answers (quiz_id);
   `,
+  `
+  ALTER TABLE sessions ADD COLUMN subject TEXT;
+  `,
 ];
 
 export function migrate(database: DatabaseSync): void {
