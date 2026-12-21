@@ -44,6 +44,7 @@ export interface SessionStore {
   setSubject(session: Session, subject: string | null): void;
   addQuiz(session: Session, quiz: Quiz): void;
   addAnswer(session: Session, answer: Answer): void;
+  deleteQuestion(session: Session, questionId: string): void;
   counts(): { lectures: number; quizzes: number; answers: number };
 }
 

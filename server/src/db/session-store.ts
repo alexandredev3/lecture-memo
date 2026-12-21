@@ -150,14 +150,17 @@ function upsertChunk(database: DatabaseSync, sessionId: string, chunk: Chunk): v
     });
 }
 
-function insertQuiz(database: DatabaseSync, sessionId: string, quiz: Quiz): void {
-  const content: QuizContent = {
+function quizContent(quiz: Quiz): QuizContent {
+  return {
     title: quiz.title,
     language: quiz.language,
     ideas: quiz.ideas,
     questions: quiz.questions,
     ...(quiz.key_points ? { key_points: quiz.key_points } : {}),
   };
+}
+
+function insertQuiz(database: DatabaseSync, sessionId: string, quiz: Quiz): void {
   database
     .prepare(
       `INSERT INTO quizzes (session_id, generated_at, provider, model, transcript_words, content)
@@ -169,7 +172,7 @@ function insertQuiz(database: DatabaseSync, sessionId: string, quiz: Quiz): void
       provider: quiz.provider,
       model: quiz.model,
       transcript_words: quiz.transcriptWords,
-      content: JSON.stringify(content),
+      content: JSON.stringify(quizContent(quiz)),
     });
 }
 
@@ -190,6 +193,20 @@ function insertAnswer(database: DatabaseSync, sessionId: string, generatedAt: st
       covered_key_elements: answer.covered_key_elements ? JSON.stringify(answer.covered_key_elements) : null,
     });
   if (Number(changes) === 0) throw new Error("The quiz this answer belongs to isn't saved");
+}
+
+function removeQuestion(database: DatabaseSync, sessionId: string, quiz: Quiz, deletedQuestion: string): void {
+  const where = { session_id: sessionId, generated_at: quiz.generatedAt };
+  database
+    .prepare(
+      `DELETE FROM answers WHERE question_id = :question_id
+       AND quiz_id = (SELECT id FROM quizzes WHERE session_id = :session_id AND generated_at = :generated_at)`,
+    )
+    .run({ ...where, question_id: deletedQuestion });
+  const { changes } = database
+    .prepare("UPDATE quizzes SET content = :content WHERE session_id = :session_id AND generated_at = :generated_at")
+    .run({ ...where, content: JSON.stringify(quizContent(quiz)) });
+  if (Number(changes) === 0) throw new Error("The quiz this question belongs to isn't saved");
 }
 
 export function sqliteSessionStore(database: DatabaseSync): SessionStore {
@@ -280,6 +297,24 @@ export function sqliteSessionStore(database: DatabaseSync): SessionStore {
         session,
         () => insertAnswer(database, session.id, quiz.generatedAt, answer),
         () => quiz.answers.push(answer),
+      );
+    },
+
+    deleteQuestion(session: Session, questionId: string): void {
+      const quiz = session.quiz;
+      if (!quiz) throw new Error("This lecture has no questions yet");
+      // The other questions keep their ids: their answers and the Anki cards already exported refer to them.
+      const kept: Quiz = {
+        ...quiz,
+        questions: quiz.questions.filter((question) => question.id !== questionId),
+        // Quizzes from before ideas existed have one idea per question, made from its text.
+        ideas: quiz.key_points ? quiz.ideas.filter((idea) => idea.id !== questionId) : quiz.ideas,
+        answers: quiz.answers.filter((answer) => answer.question_id !== questionId),
+      };
+      save(
+        session,
+        () => removeQuestion(database, session.id, kept, questionId),
+        () => (session.quiz = kept),
       );
     },
 
