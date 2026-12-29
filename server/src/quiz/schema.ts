@@ -76,14 +76,16 @@ export const QuestionSchema = z.object({
   idea_ids: z.array(z.string()).describe("The ids of the ideas this question tests."),
   kind: z.enum(["multiple_choice", "short_answer"]),
   question: z.string(),
-  answer: z.string().describe("multiple_choice: the correct choice. short_answer: a model answer of 1-3 sentences."),
+  answer: z
+    .string()
+    .describe("multiple_choice: the correct choice. short_answer: a model answer in one short sentence."),
   wrong_choices: z
     .array(WrongChoiceSchema)
     .describe("multiple_choice: 2 or 3 plausible wrong choices. Empty for short_answer."),
   key_elements: z
     .array(z.string())
     .describe(
-      "short_answer: the 2-4 points a complete answer must contain, as short phrases the student checks their own answer against. Empty for multiple_choice.",
+      "short_answer: what an answer must contain to count as right, as short phrases the student checks their own answer against. Usually 1, at most 3. Empty for multiple_choice.",
     ),
   explanation: z.string().describe("1-3 sentences on why this is the answer, grounded in what the lecturer said."),
   timestamp_seconds: z
