@@ -15,6 +15,7 @@ import {
 import { canUseFinder, chooseFile, revealInFinder } from "./finder.ts";
 import { llm } from "./llm/index.ts";
 import { NotEnoughTranscriptError, generateQuiz, quizModel } from "./quiz/generate.ts";
+import { MAX_QUESTIONS } from "./quiz/prompt.ts";
 import type { Answer, Quiz } from "./quiz/schema.ts";
 import { searchSessions } from "./search.ts";
 import {
@@ -123,7 +124,8 @@ async function transcribeChunk(session: Session, index: number, wav: Buffer, par
 }
 
 async function handleQuiz(session: Session, body: Record<string, unknown>): Promise<Quiz> {
-  const count = typeof body.count === "number" ? Math.min(30, Math.max(1, Math.round(body.count))) : undefined;
+  const count =
+    typeof body.count === "number" ? Math.min(MAX_QUESTIONS, Math.max(1, Math.round(body.count))) : undefined;
   const pending = quizzesInFlight.get(session.id);
   if (pending) return pending;
 
